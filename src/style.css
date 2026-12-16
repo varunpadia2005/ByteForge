@@ -790,3 +790,24 @@ article input {
     height: 48px;
   }
 }
+.pages {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: 6px;
+}
+.pages > div:first-child {
+  height: 100%;
+  width: 100%;
+  text-align: center;
+}
+.pages canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.stage:has(.pages) {
+  min-height: 430px;
+}

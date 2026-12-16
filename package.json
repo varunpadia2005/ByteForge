@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node test.mjs",
     "dev": "vite",
-    "build": "tsc && vite build"
+    "build": "tsc && vite build",
+    "setup:links": "python -m venv .venv && node local/install.mjs"
   },
   "type": "module",
   "dependencies": {
@@ -16,10 +17,13 @@
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "docx": "^9.17.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.93.0",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.0",
+    "pptxgenjs": "4.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
@@ -28,5 +32,8 @@
   "private": true,
   "devDependencies": {
     "prettier": "^3.10.3"
+  },
+  "overrides": {
+    "image-size": "^2.0.3"
   }
 }

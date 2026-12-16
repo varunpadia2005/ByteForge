@@ -1,3 +1,4 @@
+import { Links } from "./Links";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -36,6 +37,7 @@ import {
 } from "lucide-react";
 import {
   defaults,
+  documents,
   inspect,
   bytes,
   command,
@@ -47,7 +49,7 @@ import {
   type Source,
   type Options,
 } from "./engine";
-import { Stack, Compare, Wave } from "./widgets";
+import { Stack, Compare, Wave, PageViewer } from "./widgets";
 import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
@@ -109,9 +111,25 @@ function App() {
       ? audio
       : video
     : pdf
-      ? ["PDF"]
+      ? documents
       : images;
-  const format = formats.includes(o.format) ? o.format : formats[0];
+  function outputFor(r?: Source) {
+    const choices =
+      r?.kind === "pdf"
+        ? documents
+        : r?.kind === "video"
+          ? video
+          : r?.kind === "audio"
+            ? audio
+            : images;
+    if (choices.includes(o.format)) return o.format;
+    if (tool === "Convert" && r?.type === choices[0])
+      return r.kind === "video" ? "WebM" : choices[1];
+    return choices[0];
+  }
+  const format = outputFor(active);
+  const [original, toggleOriginal] = useState(false);
+  const [live, setLive] = useState(true);
   const portal = tool === "Portal Mode";
   const done = rows.filter((x) => x.result);
   function note(s: string) {
@@ -128,13 +146,24 @@ function App() {
   }
   function patch(p: Partial<Options>) {
     if (busy) return;
-    set({ ...o, ...p });
+    set({ ...defaults, ...o, ...p });
+    toggleOriginal(false);
     setRows(reset(rows));
     say("");
   }
   function navigate(name: string) {
     setTool(name);
-    if (name === "Compress") patch({ ...defaults, q: 72, target: true });
+    if (name === "Compress")
+      patch({
+        ...defaults,
+        q: 72,
+        target: true,
+        shrink: true,
+        flatten: true,
+        dpi: 110,
+        video: 900,
+        rate: 96,
+      });
     if (name === "Expand")
       patch({
         ...defaults,
@@ -154,7 +183,9 @@ function App() {
         fit: "Crop",
       });
     if (name === "Convert") patch(defaults);
+    if (name === "Workspace" && tool === "Compress") patch(defaults);
     if (name === "Media Lab") {
+      patch(defaults);
       const i = rows.findIndex((r) => ["audio", "video"].includes(r.kind));
       if (i >= 0) select(i);
     }
@@ -195,7 +226,25 @@ function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
+  useEffect(() => {
+    if (
+      !live ||
+      !active ||
+      active.issue ||
+      busy ||
+      rows.length !== 1 ||
+      tool !== "Compress" ||
+      !["image", "pdf"].includes(active.kind) ||
+      active.file.size > 12000000 ||
+      active.result ||
+      active.error
+    )
+      return;
+    const timer = setTimeout(() => void run(), 750);
+    return () => clearTimeout(timer);
+  }, [live, active?.url, o, tool, rows.length, busy]);
   async function run() {
+    toggleOriginal(false);
     const list: Row[] = reset(rows);
     setRows(list);
     let count = 0;
@@ -204,27 +253,16 @@ function App() {
       try {
         if (portal && r.kind !== "image")
           throw Error("Portal Mode accepts images only");
-        const f =
-          r.kind === "image"
-            ? images.includes(o.format)
-              ? o.format
-              : "JPG"
-            : r.kind === "pdf"
-              ? "PDF"
-              : r.kind === "audio"
-                ? audio.includes(o.format)
-                  ? o.format
-                  : "MP3"
-                : video.includes(o.format)
-                  ? o.format
-                  : "MP4";
-        const blob = await processFile(r, { ...o, format: f });
-        let info = "",
+        const f = outputFor(r);
+        const blob = await processFile(r, { ...defaults, ...o, format: f });
+        let info = blob.type === "application/zip" ? "Page images" : f,
           pass = true;
         if (blob.type.startsWith("image/") && f !== "GIF") {
           const img = await createImageBitmap(blob);
           info = img.width + " × " + img.height + " px";
-          pass = (!o.w || img.width === o.w) && (!o.h || img.height === o.h);
+          pass =
+            r.kind === "pdf" ||
+            ((!o.w || img.width === o.w) && (!o.h || img.height === o.h));
           img.close();
         }
         if (o.target && r.kind === "image") {
@@ -236,12 +274,25 @@ function App() {
               blob.size >=
                 (o.mode === "Exact" ? cap : Math.round(o.min * 1024)));
         }
+        if (r.kind === "pdf" && f === "PDF" && o.flatten && o.pdfKB > 0)
+          pass = pass && blob.size <= o.pdfKB * 1024;
+        if (
+          r.kind === "video" &&
+          o.mediaMB > 0 &&
+          ["MP4", "WebM", "MOV", "MKV", "AVI"].includes(f)
+        )
+          pass = pass && blob.size <= o.mediaMB * 1048576;
+        if (tool === "Compress" && blob.size >= r.file.size) pass = false;
         const name =
           r.file.name.replace(/\.[^.]+$/, "") +
           "-forged." +
-          (f === "Frame" ? "png" : f.toLowerCase());
+          (blob.type === "application/zip"
+            ? "zip"
+            : f === "Frame"
+              ? "png"
+              : f.toLowerCase());
         r.result = { blob, name, url: URL.createObjectURL(blob), pass, info };
-        count++;
+        if (pass) count++;
         note(
           name +
             " · " +
@@ -256,7 +307,7 @@ function App() {
       setRows([...list]);
     }
     work("");
-    note(count + " of " + list.length + " processed");
+    note(count + " of " + list.length + " processed within settings");
   }
   async function bundle(merge = false) {
     work("Packaging…");
@@ -345,8 +396,11 @@ function App() {
           onSubmit={(e) => {
             e.preventDefault();
             const p = command(bar.current!.value);
-            if (!Object.keys(p).length || media || pdf) {
-              note("Try an image command like JPG 600x600 under 50 KB");
+            if (
+              !Object.keys(p).length ||
+              (p.format && !formats.includes(p.format))
+            ) {
+              note("Try " + formats.join(", "));
               return;
             }
             patch(p);
@@ -417,7 +471,7 @@ function App() {
             disabled={!!busy}
             onClick={() => show("Import link")}
           >
-            <Link2 /> Import link
+            <Link2 /> Video & links
           </button>
         </div>
         <section className="stage">
@@ -483,6 +537,22 @@ function App() {
                   <Compare src={active.url} url={result.url} />
                 ) : active.kind === "image" ? (
                   <img src={active.url} />
+                ) : result &&
+                  !original &&
+                  result.blob.type.startsWith("video/") ? (
+                  <video controls src={result.url} />
+                ) : result &&
+                  !original &&
+                  result.blob.type.startsWith("audio/") ? (
+                  <audio controls src={result.url} />
+                ) : result &&
+                  !original &&
+                  result.blob.type.startsWith("image/") ? (
+                  <img alt="Output preview" src={result.url} />
+                ) : result &&
+                  !original &&
+                  result.blob.type === "application/pdf" ? (
+                  <PageViewer key={result.url} file={result.blob} />
                 ) : active.type === "GIF" ? (
                   <img alt="Animation" src={active.url} />
                 ) : active.kind === "video" ? (
@@ -490,9 +560,20 @@ function App() {
                 ) : active.kind === "audio" ? (
                   <Wave src={active} />
                 ) : (
-                  <iframe title="PDF" src={active.url} />
+                  <PageViewer key={active.url} file={active.file} />
                 )}
               </div>
+              {result &&
+                (pdf || media) &&
+                /^(image|video|audio)\/|^application\/pdf/.test(
+                  result.blob.type,
+                ) && (
+                  <button onClick={() => toggleOriginal(!original)}>
+                    {original
+                      ? "Showing original · View output"
+                      : "Showing output · View original"}
+                  </button>
+                )}
               {active.mismatch && (
                 <small>
                   ⚠ File extension differs from {active.type} signature
@@ -515,7 +596,10 @@ function App() {
                         ? portal && active.kind === "image"
                           ? "✓ Ready for configured requirements"
                           : "✓ Processed"
-                        : "Outside target · adjust size or dimensions"}
+                        : tool === "Compress" &&
+                            result.blob.size >= active.file.size
+                          ? "No reduction · lower quality or resolution"
+                          : "Outside target · adjust size or dimensions"}
                     </small>
                   </div>
                   <button
@@ -666,13 +750,28 @@ function App() {
             Output format
             <select
               value={format}
-              onChange={(e) => patch({ format: e.target.value })}
+              onChange={(e) =>
+                patch({
+                  format: e.target.value,
+                  flatten: tool === "Compress" && e.target.value === "PDF",
+                })
+              }
             >
               {formats.map((f) => (
                 <option key={f}>{f}</option>
               ))}
             </select>
           </label>
+          {tool === "Compress" && !media && (
+            <label>
+              <input
+                type="checkbox"
+                checked={live}
+                onChange={() => setLive(!live)}
+              />{" "}
+              Auto-preview one file up to 12 MB
+            </label>
+          )}
           {pdf ? (
             <>
               <label>
@@ -697,10 +796,71 @@ function App() {
                   ))}
                 </select>
               </label>
-              <p>
-                Extract, reorder or rotate pages. Combine multiple outputs from
-                the queue. Forms, links and signatures may be lost.
-              </p>
+              {format === "PDF" && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={o.flatten}
+                    onChange={() => patch({ flatten: !o.flatten })}
+                  />{" "}
+                  Compress to image-based PDF
+                </label>
+              )}
+              {format === "PDF" &&
+                o.flatten &&
+                field("pdfKB", "Target KB", "Auto")}
+              {["TXT", "DOCX"].includes(format) ? (
+                <p>
+                  Selectable text only. Scans need OCR. Formatting and images
+                  are omitted.
+                </p>
+              ) : format !== "PDF" || o.flatten ? (
+                <>
+                  <label>
+                    Resolution
+                    <select
+                      value={o.dpi}
+                      onChange={(e) => patch({ dpi: +e.target.value })}
+                    >
+                      {[72, 96, 110, 144, 200, 300].map((x) => (
+                        <option key={x} value={x}>
+                          {x} DPI
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {format !== "PNG" && (
+                    <label>
+                      Quality · {o.q}%
+                      <input
+                        aria-label="Quality"
+                        type="range"
+                        min="5"
+                        value={o.q}
+                        style={{
+                          background:
+                            "linear-gradient(to right,var(--lime) " +
+                            o.q +
+                            "%,var(--border) 0)",
+                        }}
+                        onChange={(e) => patch({ q: +e.target.value })}
+                      />
+                    </label>
+                  )}
+                  <p>
+                    {format === "PDF"
+                      ? "Flattens text and forms. Keep the original for search and editing."
+                      : format === "PPTX"
+                        ? "One image per slide."
+                        : "One image per page. Multiple pages download as ZIP."}
+                  </p>
+                </>
+              ) : (
+                <p>
+                  Extract, reorder or rotate pages. Forms, links and signatures
+                  may be lost.
+                </p>
+              )}
             </>
           ) : (
             <>
@@ -759,8 +919,12 @@ function App() {
                     {field("start", "Start")}
                     {field("end", "End", "Full")}
                   </div>
-                  {["MP4", "WebM", "MOV"].includes(format) &&
-                    field("video", "Video kbps")}
+                  {["MP4", "WebM", "MOV", "MKV", "AVI"].includes(format) && (
+                    <>
+                      {field("mediaMB", "Target MB", "Auto")}
+                      {!o.mediaMB && field("video", "Video kbps")}
+                    </>
+                  )}
                   {!["Frame", "GIF", "WAV", "FLAC"].includes(format) &&
                     field("rate", "Audio kbps")}
                   {audio.includes(format) && (
@@ -774,8 +938,8 @@ function App() {
                     </label>
                   )}
                   <p>
-                    Original preview · Media export loads a local FFmpeg engine.
-                    Use small clips.
+                    Video targets use duration and bitrate. Results are checked
+                    after encoding. Use small clips.
                   </p>
                 </>
               ) : (
@@ -793,6 +957,16 @@ function App() {
                       <i />
                     </button>
                   </h4>
+                  {!o.w && !o.h && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={o.shrink}
+                        onChange={() => patch({ shrink: !o.shrink })}
+                      />{" "}
+                      Allow smaller dimensions to compress
+                    </label>
+                  )}
                   {o.target ? (
                     <>
                       <div className="tabs">
@@ -993,70 +1167,7 @@ function App() {
                 Try “JPG 600x600 between 20 and 50 KB”
               </p>
             ) : (
-              <>
-                <p>
-                  Use an authorized HTTPS file URL with browser access enabled.
-                  The remote host receives your request.
-                </p>
-                <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    const u = new URL(
-                      String(new FormData(e.currentTarget).get("url")),
-                    );
-                    if (
-                      u.protocol !== "https:" ||
-                      /(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)
-                    ) {
-                      say(
-                        "Use a direct HTTPS link or import a Studio download",
-                      );
-                      show("");
-                      return;
-                    }
-                    show("");
-                    work("Importing…");
-                    try {
-                      const res = await fetch(u, {
-                        credentials: "omit",
-                        referrerPolicy: "no-referrer",
-                      });
-                      if (!res.ok) throw Error();
-                      const blob = await res.blob();
-                      await add([
-                        new File(
-                          [blob],
-                          u.pathname.split("/").pop() || "remote",
-                          { type: blob.type },
-                        ),
-                      ]);
-                    } catch {
-                      note("Link unavailable or blocked by CORS");
-                    } finally {
-                      work("");
-                    }
-                  }}
-                >
-                  <input
-                    type="url"
-                    required
-                    name="url"
-                    placeholder="https://…"
-                  />
-                  <button className="primary">Import</button>
-                </form>
-                <p>
-                  For your own YouTube videos, open{" "}
-                  <a
-                    target="_blank"
-                    rel="noreferrer"
-                    href="https://studio.youtube.com"
-                  >
-                    YouTube Studio
-                  </a>{" "}
-                  → Content → video menu → Download. Then browse files here.
-                </p>
-              </>
+              <Links add={add} close={() => show("")} />
             )}
           </article>
         </div>

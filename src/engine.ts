@@ -1,5 +1,10 @@
 export const defaults = {
-  format: "JPG",
+  format: "",
+  dpi: 144,
+  flatten: false,
+  shrink: false,
+  mediaMB: 0,
+  pdfKB: 0,
   w: 0,
   h: 0,
   q: 85,
@@ -18,7 +23,17 @@ export const defaults = {
 };
 export type Options = typeof defaults;
 export const audio = ["MP3", "WAV", "M4A", "AAC", "FLAC"];
-export const video = ["MP4", "WebM", "MOV", "GIF", "Frame", ...audio];
+export const documents = ["PDF", "JPG", "PNG", "WebP", "TXT", "DOCX", "PPTX"];
+export const video = [
+  "MP4",
+  "MKV",
+  "AVI",
+  "WebM",
+  "MOV",
+  "GIF",
+  "Frame",
+  ...audio,
+];
 export const images = ["JPG", "PNG", "WebP", "PDF"];
 export const bytes = (n: number) =>
   n < 1024
@@ -29,38 +44,47 @@ export const bytes = (n: number) =>
 export async function inspect(file: File) {
   const b = new Uint8Array(await file.slice(0, 32).arrayBuffer());
   const s = String.fromCharCode(...b);
-  const type = s.startsWith("ÿØÿ")
-    ? "JPG"
-    : s.startsWith("\x89PNG")
-      ? "PNG"
-      : s.slice(8, 12) === "WEBP"
-        ? "WebP"
-        : s.startsWith("%PDF")
-          ? "PDF"
-          : s.startsWith("GIF8")
-            ? "GIF"
-            : s.slice(4, 8) === "ftyp"
-              ? s.includes("qt ")
-                ? "MOV"
-                : s.includes("M4A")
-                  ? "M4A"
-                  : "MP4"
-              : s.startsWith("RIFF") && s.includes("WAVE")
-                ? "WAV"
-                : s.startsWith("fLaC")
-                  ? "FLAC"
-                  : s.startsWith("ID3")
-                    ? "MP3"
-                    : s.startsWith("OggS")
-                      ? "OGG"
-                      : s.startsWith("\x1aEß£")
-                        ? "WebM"
-                        : b[0] === 255 && (b[1] & 224) === 224
-                          ? b[1] & 6
-                            ? "MP3"
-                            : "AAC"
-                          : "Unknown";
-  const kind = images.slice(0, 3).includes(type)
+  const type = s.startsWith("BM")
+    ? "BMP"
+    : s.slice(8, 12) === "avif"
+      ? "AVIF"
+      : s.slice(8, 12) === "AVI "
+        ? "AVI"
+        : s.startsWith("ÿØÿ")
+          ? "JPG"
+          : s.startsWith("\x89PNG")
+            ? "PNG"
+            : s.slice(8, 12) === "WEBP"
+              ? "WebP"
+              : s.startsWith("%PDF")
+                ? "PDF"
+                : s.startsWith("GIF8")
+                  ? "GIF"
+                  : s.slice(4, 8) === "ftyp"
+                    ? s.includes("qt ")
+                      ? "MOV"
+                      : s.includes("M4A")
+                        ? "M4A"
+                        : "MP4"
+                    : s.startsWith("RIFF") && s.includes("WAVE")
+                      ? "WAV"
+                      : s.startsWith("fLaC")
+                        ? "FLAC"
+                        : s.startsWith("ID3")
+                          ? "MP3"
+                          : s.startsWith("OggS")
+                            ? "OGG"
+                            : s.startsWith("\x1aEß£")
+                              ? s.includes("matroska") ||
+                                file.name.toLowerCase().endsWith(".mkv")
+                                ? "MKV"
+                                : "WebM"
+                              : b[0] === 255 && (b[1] & 224) === 224
+                                ? b[1] & 6
+                                  ? "MP3"
+                                  : "AAC"
+                                : "Unknown";
+  const kind = ["AVIF", "BMP", ...images.slice(0, 3)].includes(type)
     ? "image"
     : audio.includes(type) || type === "OGG"
       ? "audio"
@@ -155,21 +179,29 @@ export async function makePDF(files: Blob[]) {
 export async function processFile(src: Source, o: Options) {
   if (src.issue) throw Error(src.issue);
   if (src.kind === "pdf") {
+    if (o.format !== "PDF" || o.flatten) {
+      const { convertPDF } = await import("./pdf");
+      let blob = await convertPDF(src, o);
+      if (o.format === "PDF" && o.pdfKB > 0) {
+        for (const factor of [0.78, 0.56, 0.36]) {
+          if (blob.size <= o.pdfKB * 1024) break;
+          const attempt = await convertPDF(src, {
+            ...o,
+            dpi: Math.max(36, Math.round(o.dpi * factor)),
+            q: Math.max(4, Math.round(o.q * factor)),
+          });
+          if (attempt.size < blob.size) blob = attempt;
+        }
+      }
+      return blob;
+    }
     const { PDFDocument, degrees } = await import("pdf-lib");
     const input = await PDFDocument.load(await src.file.arrayBuffer());
     const doc = await PDFDocument.create();
-    const indices: number[] = [];
-    if (o.pages.trim()) {
-      for (const token of o.pages.split(",")) {
-        const range = token.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-        if (!range) throw Error("Use page numbers like 1, 3-5");
-        const start = Number(range[1]),
-          end = Number(range[2] || range[1]);
-        if (start < 1 || end < start || end > input.getPageCount())
-          throw Error("Page range outside PDF");
-        for (let i = start; i <= end; i++) indices.push(i - 1);
-      }
-    } else indices.push(...input.getPageIndices());
+    const indices = (await import("./pdf")).pages(
+      o.pages,
+      input.getPageCount(),
+    );
     for (const page of await doc.copyPages(input, indices)) {
       page.setRotation(degrees((page.getRotation().angle + o.rotate) % 360));
       doc.addPage(page);
@@ -228,6 +260,46 @@ export async function processFile(src: Source, o: Options) {
     return o.format === "PDF" ? makePDF([blob]) : blob;
   }
   let out = await render(o.q);
+  if (o.shrink && !o.w && !o.h) {
+    const cap = Math.min(
+      src.file.size - 1,
+      o.target ? Math.round(o.limit * 1024) : Infinity,
+    );
+    if (cap <= 0) throw Error("Enter a positive size limit");
+    const original = await createImageBitmap(src.file);
+    try {
+      for (let step = 0; step < 10 && out.size > cap; step++) {
+        if (type !== "image/png") {
+          let low = 40,
+            high = o.q,
+            best: Blob | undefined;
+          while (low <= high) {
+            const q = (low + high) >> 1;
+            const candidate = await render(q);
+            if (candidate.size <= cap) {
+              best = candidate;
+              low = q + 1;
+            } else high = q - 1;
+          }
+          out = best || (await render(Math.min(40, o.q)));
+        }
+        if (out.size <= cap || Math.max(c.width, c.height) <= 16) break;
+        const factor = Math.min(0.88, Math.sqrt(cap / out.size) * 0.95);
+        c.width = Math.max(1, Math.round(c.width * factor));
+        c.height = Math.max(1, Math.round(c.height * factor));
+        if (type === "image/jpeg") {
+          ctx.fillStyle = "white";
+          ctx.fillRect(0, 0, c.width, c.height);
+        }
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(original, 0, 0, c.width, c.height);
+        out = await render(o.q);
+      }
+    } finally {
+      original.close();
+    }
+  }
+
   if (o.target) {
     const cap = Math.round(o.limit * 1024),
       min =
@@ -258,10 +330,11 @@ export async function processFile(src: Source, o: Options) {
 export function command(input: string) {
   const s = input.toLowerCase(),
     p: Partial<Options> = {};
-  const f = images.find((x) =>
-    s.replace("jpeg", "jpg").includes(x.toLowerCase()),
-  );
-  if (f) p.format = f;
+  const candidates = [...documents, ...video];
+  for (const token of s.replaceAll("jpeg", "jpg").match(/[a-z0-9]+/g) || []) {
+    const match = candidates.find((f) => f.toLowerCase() === token);
+    if (match) p.format = match;
+  }
   const d = s.match(/(\d+)\s*[x×]\s*(\d+)/);
   if (d) {
     p.w = +d[1];

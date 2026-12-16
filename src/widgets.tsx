@@ -135,3 +135,41 @@ export function Wave({ src }: { src: Source }) {
     </>
   );
 }
+export function PageViewer({ file }: { file: Blob }) {
+  const [num, turn] = useState(1),
+    [count, total] = useState(0),
+    [error, fail] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let stale = false;
+    import("./pdf")
+      .then((pdf) => pdf.previewPage(file, num))
+      .then(({ canvas, count }) => {
+        if (stale) return;
+        total(count);
+        ref.current?.replaceChildren(canvas);
+      })
+      .catch(() => {
+        if (!stale) fail(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [file, num]);
+  return (
+    <div className="pages">
+      <div ref={ref}>{error ? "Preview unavailable" : "Rendering PDF…"}</div>
+      <div className="row">
+        <button disabled={num <= 1} onClick={() => turn(num - 1)}>
+          Previous
+        </button>
+        <code>
+          {num} / {count || "…"}
+        </code>
+        <button disabled={num >= count} onClick={() => turn(num + 1)}>
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}

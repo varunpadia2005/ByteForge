@@ -3,3 +3,6 @@ dist/
 .env*
 .vercel/
 *.log
+
+.venv/
+__pycache__/

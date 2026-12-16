@@ -1,6 +1,6 @@
 # ByteForge
 
-A browser-based workstation for images, PDFs and short media clips. Local files are processed on the device. No account, backend or API keys required.
+A browser-based workstation for images, PDFs and short media clips. Local file transforms run in your browser. The optional video-link helper runs on your computer. No ByteForge account or API keys required.
 
 ## Run locally
 
@@ -11,14 +11,24 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. For a production build and end-to-end tests run
+Open the local URL printed by Vite. On a fresh checkout, the optional **Video & links** helper also needs Python 3.11+ on PATH and a one-time `npm run setup:links`. This installs isolated Python dependencies in .venv. Node 24, yt-dlp and FFmpeg run locally. Use the HTTP localhost URL printed by Vite.
+
+## Video & links
+
+With permission from the rights holder and platform, paste a supported HTTPS video page, choose Best available or a resolution ceiling, and choose Download or Open in ByteForge. The helper requests separate video and audio or a combined source, merges without re-encoding and checks both streams. YouTube, Vimeo and other listed hosts depend on site availability. Login-only, restricted and protected streams are unsupported. For your own YouTube uploads, Studio remains available. Direct file uses the browser and requires cross-origin access.
+
+The local endpoint is only registered in Vite dev and preview, never in the static site bundle. It accepts one job at a time with a 15-minute timeout and a 1 GiB per-stream selection limit where sizes are available. Do not expose the Vite server on the internet. Temporary files are removed after the request. Keep dependencies updated if a site changes.
+
+## Verification
+
+For a production build and end-to-end tests run
 
 ```sh
 npm run build
 npm test
 ```
 
-Tests launch an installed Microsoft Edge browser via Playwright. Set `BROWSER_CHANNEL=chrome` to use installed Chrome instead. The suite uses synthetic files, reads actual downloads, and writes desktop and mobile screenshots in the ignored dist folder.
+Tests launch an installed Microsoft Edge browser via Playwright. Set `BROWSER_CHANNEL=chrome` to use installed Chrome instead. For the extended suite, run `.venv/Scripts/python local/test_media.py` on Windows or `.venv/bin/python local/test_media.py` on macOS/Linux after building, then set the environment variable `MEDIA_FIXTURE=dist/source.mp4` before running npm test. The Python test simulates a video site over loopback with separate picture and sound, without contacting external sites. The suite uses synthetic files, reads actual downloads, and writes desktop and mobile screenshots in the ignored dist folder.
 
 ## Quick tour
 
@@ -30,11 +40,13 @@ Tests launch an installed Microsoft Edge browser via Playwright. Set `BROWSER_CH
 - **File Doctor** compares the detected signature with the filename and shows basic file properties. It is not a malware scanner.
 - Select **PDF** for images, or load PDFs to select pages such as `3,1-2`, rotate and merge. Page copying may discard interactive fields, links or signatures. Keep originals.
 - **Media Lab** loads FFmpeg WebAssembly on first export. Use small clips. Preview support depends on browser codecs. Try MP4, MOV, WebM, GIF, frame extraction or audio output in MP3, WAV, FLAC, M4A or AAC. A video needs an audio stream for audio extraction.
-- Direct imports require authorized HTTPS URLs that permit cross-origin browser reads. The remote host receives a network request. For YouTube, use the Studio link to download your own content and then import it.
+- PDF inputs can also export JPG, PNG or WebP (ZIP for multiple pages), searchable text as TXT or DOCX, and a PPTX slide image per page. Word conversion extracts text without reconstructing layout. Scans require separate OCR for text.
+- **Compress** automatically previews a single image or PDF up to 12 MB. Change quality to recompute the actual output. For videos and larger inputs, use Transform to preview before saving. Video export supports MP4, MOV, WebM, MKV and AVI. Browser playback support varies.
+- PDF compression flattens pages to JPEG, discarding selectable text and interactive elements. Lowering the target can reduce DPI and quality. This is most useful for large scanned documents. Already compact text PDFs can grow. Keep the original when the reduction check fails.
 
 ## Precision and limits
 
-1 KB means 1024 bytes. Under is inclusive. The engine adjusts lossy quality when needed, keeping requested dimensions. PNG uses lossless canvas encoding. Exact and Between can increase JPG and PNG bytes with JPEG comment segments or an ancillary PNG chunk after encoding. This does not restore quality. Upload services may strip or reject padding. Tiny gaps may not fit a chunk. Check the actual output size and warnings. Missed targets remain available for manual download.
+1 KB means 1024 bytes. Under is inclusive. The engine adjusts lossy quality when needed, keeping explicitly requested dimensions. Compress can also downscale images when both dimensions are blank and the option is enabled. PNG uses lossless canvas encoding. Exact and Between can increase JPG and PNG bytes with JPEG comment segments or an ancillary PNG chunk after encoding. This does not restore quality. Upload services may strip or reject padding. Tiny gaps may not fit a chunk. Check the actual output size and warnings. Missed targets remain available for manual download.
 
 Image output is capped at 32 megapixels, 16384 pixels per side and 32 MiB of added padding. Memory limits vary by device. The app does not provide Office conversion, universal format support, arbitrary streaming-site downloads or guaranteed PDF compression.
 
@@ -42,6 +54,8 @@ Image output is capped at 32 megapixels, 16384 pixels per side and 32 MiB of add
 
 - `src/main.tsx` handles queue state, settings, shortcuts and downloads.
 - `src/engine.ts` handles file inspection, image rendering, sizing, command parsing and PDF operations.
+- `src/pdf.ts` renders pages and exports documents.
+- `local/` contains the optional link helper and its synthetic media test.
 - `src/media.ts` runs the optional FFmpeg worker.
 - `src/widgets.tsx` contains the upload graphic, comparison control and waveform.
 - `test.mjs` exercises the built app in a browser.
