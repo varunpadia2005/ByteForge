@@ -1,0 +1,1067 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  Layers,
+  ArrowRightLeft,
+  Minimize2,
+  Maximize2,
+  AudioLines,
+  ScanLine,
+  ClipboardCheck,
+  Settings2,
+  PanelLeft,
+  Plus,
+  X,
+  Sun,
+  Moon,
+  Download,
+  FolderOpen,
+  HardDrive,
+  FileImage,
+  FileText,
+  Film,
+  Music,
+  ShieldCheck,
+  RotateCcw,
+  Zap,
+  Check,
+  Terminal,
+  SlidersHorizontal,
+  Link2,
+  Keyboard,
+  Save,
+  Trash2,
+  ListFilter,
+  WandSparkles,
+} from "lucide-react";
+import {
+  defaults,
+  inspect,
+  bytes,
+  command,
+  processFile,
+  makePDF,
+  images,
+  audio,
+  video,
+  type Source,
+  type Options,
+} from "./engine";
+import { Stack, Compare, Wave } from "./widgets";
+import "@fontsource-variable/inter/index.css";
+import "@fontsource-variable/space-grotesk/index.css";
+import "@fontsource-variable/jetbrains-mono/index.css";
+import "./style.css";
+
+type Result = {
+  blob: Blob;
+  url: string;
+  name: string;
+  pass: boolean;
+  info: string;
+};
+type Row = Source & { result?: Result; error?: string };
+const nav = [
+  ["Workspace", Layers],
+  ["Convert", ArrowRightLeft],
+  ["Compress", Minimize2],
+  ["Expand", Maximize2],
+  ["Media Lab", AudioLines],
+  ["File Doctor", ScanLine],
+  ["Portal Mode", ClipboardCheck],
+] as const;
+const icons: Record<string, typeof Layers> = {
+  image: FileImage,
+  pdf: FileText,
+  audio: Music,
+  video: Film,
+};
+function download(blob: Blob, name: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function App() {
+  const [rows, setRows] = useState<Row[]>([]),
+    [index, select] = useState(0),
+    [tool, setTool] = useState("Workspace");
+  const [o, set] = useState(defaults),
+    [busy, work] = useState(""),
+    [drag, hover] = useState(false),
+    [modal, show] = useState(""),
+    [logs, log] = useState<string[]>(["Workspace initialized"]),
+    [light, theme] = useState(localStorage.theme === "light"),
+    [small, collapse] = useState(false),
+    [msg, say] = useState(""),
+    [saved, save] = useState<Options | undefined>(() =>
+      JSON.parse(localStorage.workflow || "null"),
+    );
+  const input = useRef<HTMLInputElement>(null),
+    bar = useRef<HTMLInputElement>(null);
+  const active = rows[index],
+    result = active?.result,
+    media = ["audio", "video"].includes(active?.kind),
+    pdf = active?.kind === "pdf";
+  const formats = media
+    ? active.kind === "audio"
+      ? audio
+      : video
+    : pdf
+      ? ["PDF"]
+      : images;
+  const format = formats.includes(o.format) ? o.format : formats[0];
+  const portal = tool === "Portal Mode";
+  const done = rows.filter((x) => x.result);
+  function note(s: string) {
+    say(s);
+    log((l) =>
+      [new Date().toLocaleTimeString() + "  " + s, ...l].slice(0, 100),
+    );
+  }
+  function reset(list: Row[]) {
+    return list.map((r) => {
+      if (r.result) URL.revokeObjectURL(r.result.url);
+      return { ...r, result: undefined, error: undefined };
+    });
+  }
+  function patch(p: Partial<Options>) {
+    if (busy) return;
+    set({ ...o, ...p });
+    setRows(reset(rows));
+    say("");
+  }
+  function navigate(name: string) {
+    setTool(name);
+    if (name === "Compress") patch({ ...defaults, q: 72, target: true });
+    if (name === "Expand")
+      patch({
+        ...defaults,
+        q: 100,
+        target: true,
+        limit: Math.ceil(((active?.file.size || 256000) * 1.5) / 1024),
+        mode: "Exact",
+      });
+    if (name === "Portal Mode")
+      patch({
+        ...defaults,
+        w: 600,
+        h: 600,
+        target: true,
+        mode: "Between",
+        limit: 50,
+        fit: "Crop",
+      });
+    if (name === "Convert") patch(defaults);
+    if (name === "Media Lab") {
+      const i = rows.findIndex((r) => ["audio", "video"].includes(r.kind));
+      if (i >= 0) select(i);
+    }
+  }
+  async function add(files: File[]) {
+    if (!files.length || busy) return;
+    work("Inspecting…");
+    try {
+      const list: Row[] = [];
+      for (const f of files) list.push(await inspect(f));
+      setRows([...rows, ...list]);
+      select(rows.length);
+      note("Added " + list.length + " file(s)");
+    } catch {
+      note("Could not read file");
+    } finally {
+      work("");
+    }
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") show("");
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === "k") {
+          e.preventDefault();
+          bar.current?.focus();
+        }
+        if (e.key === "o") {
+          e.preventDefault();
+          input.current?.click();
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          document.getElementById("forge")?.click();
+        }
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  async function run() {
+    const list: Row[] = reset(rows);
+    setRows(list);
+    let count = 0;
+    for (const [i, r] of list.entries()) {
+      work("Processing " + (i + 1) + " / " + list.length);
+      try {
+        if (portal && r.kind !== "image")
+          throw Error("Portal Mode accepts images only");
+        const f =
+          r.kind === "image"
+            ? images.includes(o.format)
+              ? o.format
+              : "JPG"
+            : r.kind === "pdf"
+              ? "PDF"
+              : r.kind === "audio"
+                ? audio.includes(o.format)
+                  ? o.format
+                  : "MP3"
+                : video.includes(o.format)
+                  ? o.format
+                  : "MP4";
+        const blob = await processFile(r, { ...o, format: f });
+        let info = "",
+          pass = true;
+        if (blob.type.startsWith("image/") && f !== "GIF") {
+          const img = await createImageBitmap(blob);
+          info = img.width + " × " + img.height + " px";
+          pass = (!o.w || img.width === o.w) && (!o.h || img.height === o.h);
+          img.close();
+        }
+        if (o.target && r.kind === "image") {
+          const cap = Math.round(o.limit * 1024);
+          pass =
+            pass &&
+            blob.size <= cap &&
+            (o.mode === "Under" ||
+              blob.size >=
+                (o.mode === "Exact" ? cap : Math.round(o.min * 1024)));
+        }
+        const name =
+          r.file.name.replace(/\.[^.]+$/, "") +
+          "-forged." +
+          (f === "Frame" ? "png" : f.toLowerCase());
+        r.result = { blob, name, url: URL.createObjectURL(blob), pass, info };
+        count++;
+        note(
+          name +
+            " · " +
+            blob.size +
+            " bytes" +
+            (pass ? "" : " · Target missed"),
+        );
+      } catch (e) {
+        r.error = String(e);
+        note(r.file.name + " · " + e);
+      }
+      setRows([...list]);
+    }
+    work("");
+    note(count + " of " + list.length + " processed");
+  }
+  async function bundle(merge = false) {
+    work("Packaging…");
+    try {
+      if (merge) {
+        download(
+          await makePDF(done.map((r) => r.result!.blob)),
+          "ByteForge.pdf",
+        );
+      } else {
+        const { default: Zip } = await import("jszip");
+        const z = new Zip();
+        done.forEach(({ result: r }, i) =>
+          z.file(i + 1 + "-" + r!.name, r!.blob),
+        );
+        download(await z.generateAsync({ type: "blob" }), "ByteForge.zip");
+      }
+    } catch (e) {
+      note(String(e));
+    } finally {
+      work("");
+    }
+  }
+  function field(key: keyof Options, label: string, placeholder = "0") {
+    return (
+      <label>
+        {label}
+        <input
+          type="number"
+          min="0"
+          placeholder={placeholder}
+          step="any"
+          value={(o[key] as number) || ""}
+          onChange={(e) => patch({ [key]: +e.target.value })}
+        />
+      </label>
+    );
+  }
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      if (e.clipboardData?.files.length) add(Array.from(e.clipboardData.files));
+    }
+    window.addEventListener("paste", paste);
+    return () => window.removeEventListener("paste", paste);
+  });
+  const upload = () => input.current?.click();
+  return (
+    <div
+      className={
+        "app " +
+        (light ? "light " : "") +
+        (small ? "small " : "") +
+        (drag ? "drag" : "")
+      }
+      onDragOver={(e) => {
+        e.preventDefault();
+        hover(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) hover(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        hover(false);
+        add(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <input
+        hidden
+        multiple
+        type="file"
+        ref={input}
+        disabled={!!busy}
+        onChange={(e) => {
+          add(Array.from(e.target.files || []));
+          e.target.value = "";
+        }}
+      />
+      <header>
+        <strong>
+          <img src="/mark.svg" />
+          BYTEFORGE<span>.</span>
+        </strong>
+        <form
+          className="cmd"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const p = command(bar.current!.value);
+            if (!Object.keys(p).length || media || pdf) {
+              note("Try an image command like JPG 600x600 under 50 KB");
+              return;
+            }
+            patch(p);
+            note("Image settings applied");
+            bar.current!.value = "";
+          }}
+        >
+          <WandSparkles />
+          <input
+            ref={bar}
+            placeholder="Describe a transformation…"
+            aria-label="Magic command"
+          />
+          <kbd>Ctrl K</kbd>
+        </form>
+        <div className="row">
+          <button
+            title="Change theme"
+            onClick={() => {
+              localStorage.theme = light ? "dark" : "light";
+              theme(!light);
+            }}
+          >
+            {light ? <Moon /> : <Sun />}
+          </button>
+          <button title="Settings" onClick={() => show("Settings")}>
+            <Settings2 />
+          </button>
+        </div>
+      </header>
+      <nav>
+        <div className="eyebrow">
+          Workstation{" "}
+          <button title="Collapse sidebar" onClick={() => collapse(!small)}>
+            <PanelLeft />
+          </button>
+        </div>
+        {nav.map(([name, Icon], i) => (
+          <div key={name}>
+            {i === 1 && <div className="eyebrow">Tools</div>}
+            <button
+              title={name}
+              disabled={!!busy}
+              className={tool === name ? "current" : ""}
+              onClick={() => navigate(name)}
+            >
+              <Icon />
+              <span>{name}</span>
+            </button>
+          </div>
+        ))}
+        <div className="bottom">
+          <button onClick={() => show("Workflows")} title="Workflows">
+            <Save />
+            <span>Workflows</span>
+          </button>
+          <button title="Shortcuts" onClick={() => show("Shortcuts")}>
+            <Keyboard />
+            <span>Shortcuts</span>
+          </button>
+        </div>
+      </nav>
+      <main>
+        <div className="line">
+          <h1>{tool}</h1>
+          <button
+            className="outline"
+            disabled={!!busy}
+            onClick={() => show("Import link")}
+          >
+            <Link2 /> Import link
+          </button>
+        </div>
+        <section className="stage">
+          {!active ? (
+            <div className="drop" onClick={upload}>
+              <Stack />
+              <h2>
+                {drag
+                  ? "Release to import"
+                  : tool === "Media Lab"
+                    ? "Drop audio or video here"
+                    : "Drop files here"}
+              </h2>
+              <p>
+                or paste from clipboard with <kbd>Ctrl V</kbd>
+              </p>
+              <button className="primary">
+                <FolderOpen /> Browse files
+              </button>
+              <div className="types">
+                {["Images", "PDF", "Video", "Audio"].map((x, i) => {
+                  const I = [FileImage, FileText, Film, Music][i];
+                  return (
+                    <span key={x}>
+                      <I />
+                      {x}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="line">
+                <b>{active.file.name}</b>
+                <code>{bytes(active.file.size)}</code>
+              </div>
+              <div className="preview" key={active.url}>
+                {active.issue ? (
+                  <p>{active.issue}</p>
+                ) : tool === "File Doctor" ? (
+                  <div className="doctor">
+                    <ScanLine />
+                    <h2>{active.type} signature</h2>
+                    <p>
+                      {active.file.size} bytes ·{" "}
+                      {active.w
+                        ? active.w + " × " + active.h
+                        : " " + active.kind}
+                    </p>
+                    <p>
+                      {active.file.type} · Modified{" "}
+                      {new Date(active.file.lastModified).toLocaleDateString()}
+                    </p>
+                    <p>
+                      {active.mismatch
+                        ? "⚠ Extension mismatch"
+                        : "✓ Extension matches"}
+                    </p>
+                  </div>
+                ) : active.kind === "image" &&
+                  result?.blob.type.startsWith("image/") ? (
+                  <Compare src={active.url} url={result.url} />
+                ) : active.kind === "image" ? (
+                  <img src={active.url} />
+                ) : active.type === "GIF" ? (
+                  <img alt="Animation" src={active.url} />
+                ) : active.kind === "video" ? (
+                  <video controls src={active.url} />
+                ) : active.kind === "audio" ? (
+                  <Wave src={active} />
+                ) : (
+                  <iframe title="PDF" src={active.url} />
+                )}
+              </div>
+              {active.mismatch && (
+                <small>
+                  ⚠ File extension differs from {active.type} signature
+                </small>
+              )}
+              {active.error && <small>{active.error}</small>}
+              {result && (
+                <div className="line result">
+                  <div>
+                    <b>{result.name}</b>
+                    <div>
+                      {result.info} · {bytes(result.blob.size)} (
+                      {Math.round(
+                        (result.blob.size / active.file.size - 1) * 100,
+                      )}
+                      %)
+                    </div>
+                    <small className={result.pass ? "good" : ""}>
+                      {result.pass
+                        ? portal && active.kind === "image"
+                          ? "✓ Ready for configured requirements"
+                          : "✓ Processed"
+                        : "Outside target · adjust size or dimensions"}
+                    </small>
+                  </div>
+                  <button
+                    className="primary"
+                    onClick={() => download(result.blob, result.name)}
+                  >
+                    <Download />
+                    Download
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+        <div className="queue">
+          <div className="line">
+            <h3>
+              <Layers /> File queue <code>{rows.length}</code>
+            </h3>
+            <div className="row">
+              {rows.length > 0 && (
+                <button
+                  disabled={!!busy}
+                  title="Clear queue"
+                  onClick={() => {
+                    reset(rows);
+                    rows.forEach((r) => URL.revokeObjectURL(r.url));
+                    setRows([]);
+                    select(0);
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              )}
+              <button disabled={!!busy} onClick={upload}>
+                <Plus />
+                Add files
+              </button>
+            </div>
+          </div>
+          {!rows.length && (
+            <div className="empty">
+              <ListFilter /> No files in queue
+            </div>
+          )}
+          {rows.map((r, i) => {
+            const Icon = icons[r.kind] || HardDrive;
+            return (
+              <div
+                className={"line entry " + (i === index ? "selected" : "")}
+                key={r.url}
+              >
+                <button onClick={() => select(i)}>
+                  <Icon />
+                  <b>{r.file.name}</b>
+                </button>
+                <code>
+                  {r.error || r.issue
+                    ? "Error"
+                    : r.result
+                      ? r.result.pass
+                        ? "✓ " + bytes(r.result.blob.size)
+                        : "Missed"
+                      : bytes(r.file.size)}
+                </code>
+                <button
+                  title="Remove"
+                  disabled={!!busy}
+                  onClick={() => {
+                    reset([r]);
+                    URL.revokeObjectURL(r.url);
+                    setRows(rows.filter((x) => x !== r));
+                    select(0);
+                  }}
+                >
+                  <X />
+                </button>
+              </div>
+            );
+          })}
+          {done.length > 1 && (
+            <div className="row">
+              <button disabled={!!busy} onClick={() => bundle()}>
+                <Download /> ZIP ({done.length})
+              </button>
+              {done.every((r) => r.result?.blob.type === "application/pdf") && (
+                <button disabled={!!busy} onClick={() => bundle(true)}>
+                  Merge PDF
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
+
+      <aside>
+        <div className="line">
+          <h3>
+            <SlidersHorizontal />
+            Output settings
+          </h3>
+          <button title="Reset" onClick={() => patch(defaults)}>
+            <RotateCcw />
+          </button>
+        </div>
+        <fieldset disabled={!!busy}>
+          {portal && (
+            <>
+              <label>
+                Example requirements
+                <select
+                  value=""
+                  onChange={(e) =>
+                    patch(
+                      e.target.value === "photo"
+                        ? {
+                            ...defaults,
+                            w: 600,
+                            h: 600,
+                            target: true,
+                            mode: "Between",
+                            limit: 50,
+                            fit: "Crop",
+                          }
+                        : {
+                            ...defaults,
+                            w: 400,
+                            h: 150,
+                            limit: 30,
+                            target: true,
+                          },
+                    )
+                  }
+                >
+                  <option disabled value="">
+                    Custom / choose template
+                  </option>
+                  <option value="photo">Exam photo</option>
+                  <option value="sig">Signature</option>
+                </select>
+              </label>
+              <small>
+                Check the portal’s current rules. Image inputs only.
+              </small>
+            </>
+          )}
+          <label>
+            Output format
+            <select
+              value={format}
+              onChange={(e) => patch({ format: e.target.value })}
+            >
+              {formats.map((f) => (
+                <option key={f}>{f}</option>
+              ))}
+            </select>
+          </label>
+          {pdf ? (
+            <>
+              <label>
+                Pages
+                <input
+                  type="text"
+                  value={o.pages}
+                  placeholder="All pages or 1, 3-5"
+                  onChange={(e) => patch({ pages: e.target.value })}
+                />
+              </label>
+              <label>
+                Rotate clockwise
+                <select
+                  value={o.rotate}
+                  onChange={(e) => patch({ rotate: +e.target.value })}
+                >
+                  {[0, 90, 180, 270].map((d) => (
+                    <option key={d} value={d}>
+                      {d}°
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>
+                Extract, reorder or rotate pages. Combine multiple outputs from
+                the queue. Forms, links and signatures may be lost.
+              </p>
+            </>
+          ) : (
+            <>
+              {!media && format !== "PNG" && (
+                <label>
+                  <div className="line">
+                    Quality<code>{o.q}%</code>
+                  </div>
+                  <input
+                    aria-label="Quality"
+                    type="range"
+                    min="1"
+                    value={o.q}
+                    style={{
+                      background:
+                        "linear-gradient(to right,var(--lime) " +
+                        o.q +
+                        "%,var(--border) 0)",
+                    }}
+                    onChange={(e) => patch({ q: +e.target.value })}
+                  />
+                </label>
+              )}
+              {(!media ||
+                (active.kind === "video" && !audio.includes(format))) && (
+                <>
+                  <hr />
+                  <h4>
+                    Dimensions <code>PX</code>
+                  </h4>
+                  <div className="fields">
+                    {field("w", "Width", String(active?.w || "Auto"))}
+                    <X />
+                    {field("h", "Height", String(active?.h || "Auto"))}
+                  </div>
+                </>
+              )}
+              {!media && !!o.w && !!o.h && (
+                <label>
+                  Fit
+                  <select
+                    value={o.fit}
+                    onChange={(e) => patch({ fit: e.target.value })}
+                  >
+                    <option>Crop</option>
+                    <option>Contain</option>
+                    <option>Stretch</option>
+                  </select>
+                </label>
+              )}
+              {media ? (
+                <>
+                  <hr />
+                  <h4>Trim · seconds</h4>
+                  <div className="fields">
+                    {field("start", "Start")}
+                    {field("end", "End", "Full")}
+                  </div>
+                  {["MP4", "WebM", "MOV"].includes(format) &&
+                    field("video", "Video kbps")}
+                  {!["Frame", "GIF", "WAV", "FLAC"].includes(format) &&
+                    field("rate", "Audio kbps")}
+                  {audio.includes(format) && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={o.mono}
+                        onChange={() => patch({ mono: !o.mono })}
+                      />{" "}
+                      Mono
+                    </label>
+                  )}
+                  <p>
+                    Original preview · Media export loads a local FFmpeg engine.
+                    Use small clips.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <hr />
+                  <h4>
+                    Target size
+                    <button
+                      className={"toggle " + (o.target ? "on" : "")}
+                      role="switch"
+                      aria-label="Target size"
+                      aria-checked={o.target}
+                      onClick={() => patch({ target: !o.target })}
+                    >
+                      <i />
+                    </button>
+                  </h4>
+                  {o.target ? (
+                    <>
+                      <div className="tabs">
+                        {["Under", "Between", "Exact"].map((x) => (
+                          <button
+                            key={x}
+                            className={o.mode === x ? "active" : ""}
+                            onClick={() => patch({ mode: x })}
+                          >
+                            {x}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="fields">
+                        <div
+                          className="dial"
+                          title="Drag to set KB"
+                          onPointerDown={(e) =>
+                            e.currentTarget.setPointerCapture(e.pointerId)
+                          }
+                          onPointerMove={(e) => {
+                            if (e.buttons) {
+                              const rect =
+                                e.currentTarget.getBoundingClientRect();
+                              patch({
+                                limit: Math.max(
+                                  1,
+                                  Math.round(
+                                    (1024 *
+                                      (Math.atan2(
+                                        rect.x + rect.width / 2 - e.clientX,
+                                        e.clientY - rect.y - rect.height / 2,
+                                      ) +
+                                        Math.PI)) /
+                                      (2 * Math.PI),
+                                  ),
+                                ),
+                              });
+                            }
+                          }}
+                          style={{
+                            background:
+                              "conic-gradient(from 180deg,var(--lime) " +
+                              Math.min((o.limit / 1024) * 360, 360) +
+                              "deg,var(--border) 0)",
+                          }}
+                        >
+                          <i>KB</i>
+                        </div>
+                        {o.mode === "Between" && field("min", "Min KB")}
+                        {field(
+                          "limit",
+                          o.mode === "Exact" ? "Exact KB" : "Max KB",
+                        )}
+                      </div>
+                      <p>
+                        Quality auto-adjusts. Only JPG and PNG support padding.
+                        Padding adds bytes without improving detail and may be
+                        rejected.
+                      </p>
+                    </>
+                  ) : (
+                    <p>Set a file size limit or exact target.</p>
+                  )}
+                  <hr />
+                  <h4>Pipeline</h4>
+                  <div className="pipeline">
+                    {[
+                      o.w || o.h ? "Resize" : "Original dimensions",
+                      format,
+                      o.target ? o.mode + " " + o.limit + " KB" : "",
+                      "Strip EXIF",
+                    ]
+                      .filter(Boolean)
+                      .map((x) => (
+                        <span key={x}>{x}</span>
+                      ))}
+                  </div>
+                  {portal && result && (
+                    <p>
+                      ✓ {result.blob.type}
+                      <br />
+                      {result.info && "✓ " + result.info}
+                      <br />
+                      {result.pass ? "✓" : "⚠"} {result.blob.size} bytes
+                      <br />
+                      {result.pass ? "Requirements met" : "Check target"}
+                    </p>
+                  )}
+                </>
+              )}
+            </>
+          )}
+          {rows.length > 1 && (
+            <p>
+              Settings apply to all compatible files. Other inputs default to
+              JPG, PDF, MP3 or MP4.
+            </p>
+          )}
+        </fieldset>
+        <div className="action">
+          {msg && <small>{msg}</small>}
+          <button
+            id="forge"
+            disabled={
+              !!busy ||
+              (rows.length > 0 &&
+                rows.every((r) => r.issue || (portal && r.kind !== "image")))
+            }
+            className="primary"
+            onClick={active ? run : upload}
+          >
+            <Zap />
+            {busy || (rows.length > 1 ? "Transform all" : "Transform")}
+          </button>
+        </div>
+      </aside>
+      <footer>
+        <span>
+          <i /> Local processing
+        </span>
+        <span>
+          <ShieldCheck />
+          Files stay on device
+        </span>
+        <button onClick={() => show("Processing log")}>
+          <Terminal />
+          Processing log
+        </button>
+      </footer>
+      {modal && (
+        <div className="overlay" onClick={() => show("")}>
+          <article onClick={(e) => e.stopPropagation()}>
+            <div className="line">
+              <h3>{modal}</h3>
+              <button onClick={() => show("")}>
+                <X />
+              </button>
+            </div>
+            {modal === "Processing log" ? (
+              logs.map((l, i) => <p key={i}>{l}</p>)
+            ) : modal === "Settings" ? (
+              <>
+                <button
+                  onClick={() => {
+                    theme(!light);
+                    localStorage.theme = light ? "dark" : "light";
+                  }}
+                >
+                  <Sun />
+                  Switch to {light ? "dark" : "light"} theme
+                </button>
+                <button onClick={() => show("Workflows")}>
+                  <Save />
+                  Manage workflow
+                </button>
+                <p>
+                  1 KB = 1024 bytes. Leave one dimension blank to preserve
+                  proportions. JPEG and PDF use white for transparency.
+                </p>
+              </>
+            ) : modal === "Workflows" ? (
+              <>
+                <button
+                  onClick={() => {
+                    save(o);
+                    localStorage.workflow = JSON.stringify(o);
+                  }}
+                >
+                  <Save />
+                  Save current settings {saved ? "(replace)" : ""}
+                </button>
+                {saved && (
+                  <button
+                    disabled={!!busy}
+                    onClick={() => {
+                      patch(saved);
+                      show("");
+                    }}
+                  >
+                    <Check />
+                    Apply {saved.format} · {saved.q}% · {saved.w || "auto"} ×{" "}
+                    {saved.h || "auto"}
+                  </button>
+                )}
+              </>
+            ) : modal === "Shortcuts" ? (
+              <p>
+                Ctrl K · Magic command
+                <br />
+                Ctrl O · Open files
+                <br />
+                Ctrl V · Paste files
+                <br />
+                Ctrl Enter · Transform
+                <br />
+                <br />
+                Try “JPG 600x600 between 20 and 50 KB”
+              </p>
+            ) : (
+              <>
+                <p>
+                  Use an authorized HTTPS file URL with browser access enabled.
+                  The remote host receives your request.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const u = new URL(
+                      String(new FormData(e.currentTarget).get("url")),
+                    );
+                    if (
+                      u.protocol !== "https:" ||
+                      /(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)
+                    ) {
+                      say(
+                        "Use a direct HTTPS link or import a Studio download",
+                      );
+                      show("");
+                      return;
+                    }
+                    show("");
+                    work("Importing…");
+                    try {
+                      const res = await fetch(u, {
+                        credentials: "omit",
+                        referrerPolicy: "no-referrer",
+                      });
+                      if (!res.ok) throw Error();
+                      const blob = await res.blob();
+                      await add([
+                        new File(
+                          [blob],
+                          u.pathname.split("/").pop() || "remote",
+                          { type: blob.type },
+                        ),
+                      ]);
+                    } catch {
+                      note("Link unavailable or blocked by CORS");
+                    } finally {
+                      work("");
+                    }
+                  }}
+                >
+                  <input
+                    type="url"
+                    required
+                    name="url"
+                    placeholder="https://…"
+                  />
+                  <button className="primary">Import</button>
+                </form>
+                <p>
+                  For your own YouTube videos, open{" "}
+                  <a
+                    target="_blank"
+                    rel="noreferrer"
+                    href="https://studio.youtube.com"
+                  >
+                    YouTube Studio
+                  </a>{" "}
+                  → Content → video menu → Download. Then browse files here.
+                </p>
+              </>
+            )}
+          </article>
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
