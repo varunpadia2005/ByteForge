@@ -135,3 +135,32 @@ export async function encode(
     ff.terminate();
   }
 }
+export async function finalizeRecording(raw: File) {
+  const ff = new FFmpeg();
+  try {
+    await ff.load({
+      coreURL: new URL(coreURL, location.href).href,
+      wasmURL: new URL(wasmURL, location.href).href,
+    });
+    await ff.writeFile("live.webm", new Uint8Array(await raw.arrayBuffer()));
+    if (
+      await ff.exec([
+        "-i",
+        "live.webm",
+        "-map",
+        "0:v:0",
+        "-map",
+        "0:a:0?",
+        "-c",
+        "copy",
+        "ready.webm",
+      ])
+    )
+      throw Error("Could not finalize WebM");
+    const data = (await ff.readFile("ready.webm")) as Uint8Array;
+    if (!data.length) throw Error("Empty video");
+    return new File([new Uint8Array(data)], raw.name, { type: raw.type });
+  } finally {
+    ff.terminate();
+  }
+}

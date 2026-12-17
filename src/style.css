@@ -1054,3 +1054,18 @@ article input {
     min-width: 92px;
   }
 }
+.recording {
+  color: #ed6746;
+}
+.light .recording {
+  color: #b32c29;
+}
+@media (max-width: 640px) {
+  main > .line:first-child {
+    flex-wrap: wrap;
+  }
+  main > .line:first-child .outline {
+    font-size: 12px;
+    padding: 7px;
+  }
+}

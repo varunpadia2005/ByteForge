@@ -1,3 +1,5 @@
+const Recorder = lazy(() => import("./Recorder"));
+import { MonitorDot } from "lucide-react";
 const AudioStudio = lazy(() => import("./AudioStudio"));
 const Timeline = lazy(() => import("./Timeline"));
 import { useSession } from "./session";
@@ -96,6 +98,7 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 function App() {
+  const [recording, lock] = useState(false);
   const [rows, setRows] = useState<Row[]>([]),
     [index, select] = useState(0),
     [tool, setTool] = useState("Workspace");
@@ -253,7 +256,8 @@ function App() {
       busy ||
       modal.endsWith("Studio") ||
       modal === "OCR Scanner" ||
-      (!fromEditor && ["Audio editor", "Video timeline"].includes(modal))
+      (!fromEditor &&
+        ["Audio editor", "Video timeline", "Recorder"].includes(modal))
     )
       return;
     work("Inspecting…");
@@ -272,7 +276,7 @@ function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (modal) {
-        if (e.key === "Escape") show("");
+        if (e.key === "Escape" && !recording) show("");
         return;
       }
       if (e.ctrlKey || e.metaKey) {
@@ -292,7 +296,7 @@ function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
+  }, [modal, recording]);
   useEffect(() => {
     if (
       modal ||
@@ -555,13 +559,23 @@ function App() {
       <main>
         <div className="line">
           <h1>{tool}</h1>
-          <button
-            className="outline"
-            disabled={!!busy}
-            onClick={() => show("Import link")}
-          >
-            <Link2 /> Video & links
-          </button>
+          <div className="row">
+            <button
+              title="Record"
+              className="outline"
+              disabled={!!busy}
+              onClick={() => show("Recorder")}
+            >
+              <MonitorDot /> Record
+            </button>
+            <button
+              className="outline"
+              disabled={!!busy}
+              onClick={() => show("Import link")}
+            >
+              <Link2 /> Video & links
+            </button>
+          </div>
         </div>
         <section className="stage">
           {!active ? (
@@ -1257,7 +1271,10 @@ function App() {
         </button>
       </footer>
       {modal && (
-        <div className="overlay" onClick={() => show("")}>
+        <div
+          className="overlay"
+          onClick={() => !recording && modal !== "Recorder" && show("")}
+        >
           <article
             className={
               modal.endsWith("Studio") ||
@@ -1272,11 +1289,34 @@ function App() {
           >
             <div className="line">
               <h3>{modal}</h3>
-              <button onClick={() => show("")}>
+              <button
+                title="Close dialog"
+                disabled={recording}
+                onClick={() => show("")}
+              >
                 <X />
               </button>
             </div>
-            {modal === "Audio editor" && active ? (
+            {modal === "Recorder" ? (
+              <Suspense fallback="Opening recorder…">
+                <Recorder
+                  lock={lock}
+                  download={download}
+                  save={async (file, edit) => {
+                    setTool("Workspace");
+                    patch(defaults);
+                    await add([file], true);
+                    show(
+                      edit
+                        ? file.type.startsWith("audio")
+                          ? "Audio editor"
+                          : "Video timeline"
+                        : "",
+                    );
+                  }}
+                />
+              </Suspense>
+            ) : modal === "Audio editor" && active ? (
               <Suspense fallback="Opening editor…">
                 <AudioStudio
                   src={active}
