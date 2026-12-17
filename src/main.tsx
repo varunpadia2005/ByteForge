@@ -1,3 +1,4 @@
+const Timeline = lazy(() => import("./Timeline"));
 import { useSession } from "./session";
 import Workflows, { outputName } from "./Workflows";
 const Scanner = lazy(() => import("./Scanner"));
@@ -245,12 +246,13 @@ function App() {
       if (i >= 0) select(i);
     }
   }
-  async function add(files: File[]) {
+  async function add(files: File[], fromEditor = false) {
     if (
       !files.length ||
       busy ||
       modal.endsWith("Studio") ||
-      modal === "OCR Scanner"
+      modal === "OCR Scanner" ||
+      (!fromEditor && modal === "Video timeline")
     )
       return;
     work("Inspecting…");
@@ -593,6 +595,15 @@ function App() {
             <>
               <div className="line">
                 <b>{active.file.name}</b>
+                {active.kind === "video" && active.type !== "GIF" && (
+                  <button
+                    className="outline"
+                    disabled={!!busy}
+                    onClick={() => show("Video timeline")}
+                  >
+                    Edit video
+                  </button>
+                )}
                 {!active.issue && (pdf || active.kind === "image") && (
                   <button
                     disabled={!!busy}
@@ -1241,7 +1252,8 @@ function App() {
             className={
               modal.endsWith("Studio") ||
               modal === "OCR Scanner" ||
-              modal === "Workflows"
+              modal === "Workflows" ||
+              modal === "Video timeline"
                 ? "editor"
                 : ""
             }
@@ -1253,7 +1265,18 @@ function App() {
                 <X />
               </button>
             </div>
-            {modal === "OCR Scanner" && active ? (
+            {modal === "Video timeline" && active ? (
+              <Suspense fallback="Opening timeline…">
+                <Timeline
+                  src={active}
+                  download={download}
+                  save={(file) => {
+                    show("");
+                    void add([file], true);
+                  }}
+                />
+              </Suspense>
+            ) : modal === "OCR Scanner" && active ? (
               <Suspense fallback="Loading scanner…">
                 <Scanner src={active} download={download} />
               </Suspense>

@@ -1,0 +1,119 @@
+.timeline,
+.cutControls {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.monitor {
+  position: relative;
+  background: #101515;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.monitor video {
+  display: block;
+  width: 100%;
+  height: clamp(145px, 30dvh, 340px);
+}
+.monitor span {
+  position: absolute;
+  bottom: 22%;
+  left: 50%;
+  max-width: 85%;
+  transform: translateX(-50%);
+  color: white;
+  background: #000a;
+  padding: 5px 9px;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.scrub {
+  height: 22px;
+  background: var(--box);
+  position: relative;
+  border-radius: 5px;
+}
+.scrub div {
+  position: absolute;
+  inset-block: 0;
+  background: var(--shade);
+  border-inline: 2px solid var(--accent);
+}
+.scrub input[type="range"] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+}
+.track {
+  display: flex;
+  gap: 4px;
+  overflow: auto;
+  padding-block: 2px;
+}
+.track button {
+  min-width: 100px;
+  flex-basis: 0;
+  flex-direction: column;
+  align-items: start;
+  gap: 2px;
+  border: 1px solid var(--border);
+  font: 12px "JetBrains Mono Variable";
+}
+.track button.current {
+  background: var(--shade);
+  border-color: var(--accent);
+}
+.track b {
+  max-width: 100%;
+}
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--box);
+  border-radius: 7px;
+  padding: 8px;
+  cursor: pointer;
+  position: relative;
+  justify-content: center;
+}
+.pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.pick:focus-within {
+  outline: 2px solid var(--accent);
+}
+.cutFields {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 2fr;
+  gap: 12px;
+}
+.cutFields input {
+  margin: 4px 0 0;
+  height: 36px;
+}
+.timeline .editbar p {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .cutFields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .timeline .line {
+    flex-wrap: wrap;
+  }
+  .track button {
+    min-width: 82px;
+  }
+}
+.cutFields input[type=text]{display:block;width:100%;padding:0 10px;border-radius:7px;background:var(--box);border:1px solid var(--border)}
+.track button:not(.current){background:var(--box)}
+.timeline input[type=range]{accent-color:var(--accent)}
