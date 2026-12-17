@@ -148,6 +148,27 @@ try {
     mimeType: "application/pdf",
     buffer: merged,
   });
+  await click("Edit PDF");
+  await page.getByTitle("Move later").first().click();
+  assert.match(await page.locator(".sheet code").first().innerText(), /2/);
+  await page.getByTitle("Delete page").last().click();
+  await page.getByTitle("Rotate page").click();
+  await click("Annotate page 2");
+  await click("Text");
+  await page.locator(".surface canvas").click();
+  await click("Apply to page");
+  await page.getByText("Page 2 · Edited").waitFor();
+  await click("Use edited PDF");
+  await page.getByTitle("Restore original").waitFor();
+  await run();
+  const annotated = await PDFDocument.load(await get("Download"));
+  assert.equal(annotated.getPageCount(), 1);
+  assert.equal(annotated.getPage(0).getRotation().angle, 90);
+  await page.getByTitle("Restore original").click();
+  await page.waitForSelector('[title="Restore original"]', {
+    state: "detached",
+  });
+  console.log("Visual PDF edits and original recovery passed");
   await page.getByPlaceholder("All pages or 1, 3-5").fill("2");
   await page.getByLabel("Rotate clockwise").selectOption("90");
   await run();

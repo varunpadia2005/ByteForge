@@ -76,3 +76,31 @@ article.editor {
     max-height: 36dvh;
   }
 }
+.pageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: 14px;
+  max-height: 50dvh;
+  overflow: auto;
+}
+.sheet {
+  background: var(--box);
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+}
+.sheet > button {
+  width: 100%;
+  height: 172px;
+  cursor: pointer;
+}
+.sheet img {
+  max-width: 152px;
+  max-height: 152px;
+  box-shadow: 0 3px 10px #0002;
+}
+.sheet .row {
+  justify-content: space-between;
+  gap: 0;
+  margin-top: 8px;
+}

@@ -1,3 +1,4 @@
+const PdfStudio = lazy(() => import("./PdfStudio"));
 import { lazy, Suspense } from "react";
 const Studio = lazy(() =>
   import("./Studio").then((m) => ({ default: m.Studio })),
@@ -195,6 +196,7 @@ function App() {
       ),
     );
     show("");
+    if (pdf) set({ ...o, pages: "", rotate: 0 });
     note(blob ? "Edits applied. Transform to export." : "Original restored");
   }
   function navigate(name: string) {
@@ -237,7 +239,7 @@ function App() {
     }
   }
   async function add(files: File[]) {
-    if (!files.length || busy || modal === "Image Studio") return;
+    if (!files.length || busy || modal.endsWith("Studio")) return;
     work("Inspecting…");
     try {
       const list: Row[] = [];
@@ -573,6 +575,15 @@ function App() {
                     onClick={() => show("Image Studio")}
                   >
                     Edit image
+                  </button>
+                )}
+                {pdf && !active.issue && (
+                  <button
+                    className="outline"
+                    disabled={!!busy}
+                    onClick={() => show("PDF Studio")}
+                  >
+                    Edit PDF
                   </button>
                 )}
                 {active.originalFile && (
@@ -1193,7 +1204,7 @@ function App() {
       {modal && (
         <div className="overlay" onClick={() => show("")}>
           <article
-            className={modal === "Image Studio" ? "editor" : ""}
+            className={modal.endsWith("Studio") ? "editor" : ""}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="line">
@@ -1202,7 +1213,11 @@ function App() {
                 <X />
               </button>
             </div>
-            {modal === "Image Studio" && active ? (
+            {modal === "PDF Studio" && active ? (
+              <Suspense fallback="Loading editor…">
+                <PdfStudio file={active.file} apply={replaceActive} />
+              </Suspense>
+            ) : modal === "Image Studio" && active ? (
               <Suspense fallback="Loading editor…">
                 <Studio file={active.file} apply={replaceActive} />
               </Suspense>
