@@ -137,6 +137,8 @@ export async function encode(
 }
 export async function finalizeRecording(raw: File) {
   const ff = new FFmpeg();
+  // Preserve the original recording if the remux worker stalls.
+  const timeout = window.setTimeout(() => ff.terminate(), 60000);
   try {
     await ff.load({
       coreURL: new URL(coreURL, location.href).href,
@@ -161,6 +163,7 @@ export async function finalizeRecording(raw: File) {
     if (!data.length) throw Error("Empty video");
     return new File([new Uint8Array(data)], raw.name, { type: raw.type });
   } finally {
+    clearTimeout(timeout);
     ff.terminate();
   }
 }

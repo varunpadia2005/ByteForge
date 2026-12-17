@@ -183,15 +183,19 @@ try {
     devices.getUserMedia = async (opts) => {
       const s = new MediaStream();
       if (opts.video) {
-        const video = document.createElement("video");
-        video.src = "/first.mp4";
-        video.muted = true;
-        video.loop = true;
-        document.body.append(video);
-        await video.play();
-        const stream = video.captureStream();
-        s.addTrack(stream.getVideoTracks()[0]);
-        stream.getAudioTracks().forEach((t) => t.stop());
+        const canvas = document.createElement("canvas");
+        canvas.width = 320;
+        canvas.height = 180;
+        const ctx = canvas.getContext("2d");
+        const [track] = canvas.captureStream(30).getVideoTracks();
+        s.addTrack(track);
+        const interval = setInterval(() => {
+          if (track.readyState === "ended") return clearInterval(interval);
+          ctx.fillStyle = "#243256";
+          ctx.fillRect(0, 0, 320, 180);
+          ctx.fillStyle = "white";
+          ctx.fillRect(Math.floor(performance.now() / 10) % 300, 70, 20, 40);
+        }, 33);
       }
       if (opts.audio) {
         const ctx = new AudioContext();
@@ -215,6 +219,15 @@ try {
     };
     window.testStreams = streams;
   });
+  async function waitForRecording() {
+    try {
+      await page
+        .getByText("Edit recording", { exact: true })
+        .waitFor({ timeout: 70000 });
+    } catch (error) {
+      throw Error(await page.locator("body").innerText(), { cause: error });
+    }
+  }
   await click("Record");
   await click("Start recording");
   await page.getByText(/Permission denied/).waitFor();
@@ -222,14 +235,19 @@ try {
   await page.getByLabel("Include shared audio when available").check();
   await click("Start recording");
   await page.getByText("Pause", { exact: true }).waitFor();
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("button")).some(
+      (b) => b.textContent.trim() === "Pause" && !b.disabled,
+    ),
+  );
+  await page.waitForTimeout(800);
   await click("Pause");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(500);
   await click("Resume");
   await page.waitForTimeout(1400);
   await click("Stop recording");
-  await page.getByText("Edit recording", { exact: true }).waitFor();
+  await waitForRecording();
   const recorded = await get("Download recording");
 
   assert(samples(recorded).length > 48000);
@@ -270,7 +288,7 @@ try {
   await page.getByText("Pause", { exact: true }).waitFor();
   await page.waitForTimeout(1250);
   await click("Stop recording");
-  await page.getByText("Edit recording", { exact: true }).waitFor();
+  await waitForRecording();
   assert(samples(await get("Download recording")).length > 35000);
   await click("Edit recording");
   await page.getByText("Preview mix").waitFor();
@@ -286,7 +304,7 @@ try {
       .getVideoTracks()[0]
       .dispatchEvent(new Event("ended")),
   );
-  await page.getByText("Edit recording", { exact: true }).waitFor();
+  await waitForRecording();
   const webcam = await get("Download recording");
   run(
     "-xerror",

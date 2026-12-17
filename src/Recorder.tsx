@@ -15,6 +15,7 @@ export default function Recorder({ save, download, lock }: Props) {
   const [mode, choose] = useState("Screen"),
     [mic, microphone] = useState(false),
     [system, speaker] = useState(false);
+  const [buffered, setBuffered] = useState(false);
   const [phase, stage] = useState("Idle"),
     [error, fail] = useState(""),
     [seconds, tick] = useState(0),
@@ -48,6 +49,7 @@ export default function Recorder({ save, download, lock }: Props) {
   async function start() {
     fail("");
     tick(0);
+    setBuffered(false);
     stage("Waiting for permission");
     const streams: MediaStream[] = [];
     let timer: number | undefined, ctx: AudioContext | undefined;
@@ -140,7 +142,10 @@ export default function Recorder({ save, download, lock }: Props) {
       const elapsed = () =>
         (pausedAt || performance.now()) - startTime - pausedTotal;
       rec.ondataavailable = (e) => {
-        if (e.data.size) parts.push(e.data);
+        if (e.data.size) {
+          parts.push(e.data);
+          if (parts.length === 1) setBuffered(true);
+        }
       };
       rec.onpause = () => {
         pausedAt = performance.now();
@@ -282,6 +287,10 @@ export default function Recorder({ save, download, lock }: Props) {
         ) : active ? (
           <>
             <button
+              disabled={!buffered}
+              title={
+                buffered ? undefined : "Waiting for the first recorded data"
+              }
               onClick={() =>
                 phase === "Recording"
                   ? record.current?.pause()
