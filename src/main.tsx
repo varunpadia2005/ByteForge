@@ -1,5 +1,6 @@
 import { useSession } from "./session";
 import Workflows, { outputName } from "./Workflows";
+const Scanner = lazy(() => import("./Scanner"));
 const PdfStudio = lazy(() => import("./PdfStudio"));
 import { lazy, Suspense } from "react";
 const Studio = lazy(() =>
@@ -245,7 +246,13 @@ function App() {
     }
   }
   async function add(files: File[]) {
-    if (!files.length || busy || modal.endsWith("Studio")) return;
+    if (
+      !files.length ||
+      busy ||
+      modal.endsWith("Studio") ||
+      modal === "OCR Scanner"
+    )
+      return;
     work("Inspecting…");
     try {
       const list: Row[] = [];
@@ -586,6 +593,15 @@ function App() {
             <>
               <div className="line">
                 <b>{active.file.name}</b>
+                {!active.issue && (pdf || active.kind === "image") && (
+                  <button
+                    disabled={!!busy}
+                    className="outline"
+                    onClick={() => show("OCR Scanner")}
+                  >
+                    OCR
+                  </button>
+                )}
                 {!active.issue && active.kind === "image" && (
                   <button
                     disabled={!!busy}
@@ -917,8 +933,8 @@ function App() {
                 field("pdfKB", "Target KB", "Auto")}
               {["TXT", "DOCX"].includes(format) ? (
                 <p>
-                  Selectable text only. Scans need OCR. Formatting and images
-                  are omitted.
+                  Selectable text only. For scans, choose OCR by the file name.
+                  Formatting and images are omitted.
                 </p>
               ) : format !== "PDF" || o.flatten ? (
                 <>
@@ -1223,7 +1239,11 @@ function App() {
         <div className="overlay" onClick={() => show("")}>
           <article
             className={
-              modal.endsWith("Studio") || modal === "Workflows" ? "editor" : ""
+              modal.endsWith("Studio") ||
+              modal === "OCR Scanner" ||
+              modal === "Workflows"
+                ? "editor"
+                : ""
             }
             onClick={(e) => e.stopPropagation()}
           >
@@ -1233,7 +1253,11 @@ function App() {
                 <X />
               </button>
             </div>
-            {modal === "PDF Studio" && active ? (
+            {modal === "OCR Scanner" && active ? (
+              <Suspense fallback="Loading scanner…">
+                <Scanner src={active} download={download} />
+              </Suspense>
+            ) : modal === "PDF Studio" && active ? (
               <Suspense fallback="Loading editor…">
                 <PdfStudio file={active.file} apply={replaceActive} />
               </Suspense>

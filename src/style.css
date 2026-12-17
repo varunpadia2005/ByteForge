@@ -1024,3 +1024,33 @@ article input {
     grid-template-columns: 1fr;
   }
 }
+.editor textarea,
+.editor .fields input[type="text"] {
+  background: var(--box);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  color: var(--text);
+  font: inherit;
+  line-height: 1.6;
+  width: 100%;
+  margin: 0;
+  resize: vertical;
+}
+.stage > .line:first-child .outline {
+  white-space: nowrap;
+}
+@media (max-width: 600px) {
+  .stage > .line:first-child {
+    flex-wrap: wrap;
+  }
+  .stage > .line:first-child b {
+    width: 100%;
+  }
+  .editor .fields {
+    flex-wrap: wrap;
+  }
+  .editor .fields label {
+    min-width: 92px;
+  }
+}

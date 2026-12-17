@@ -426,6 +426,62 @@ try {
         ?.textContent.includes("setup:links"),
   );
   console.log("Link validation passed");
+  await page.reload();
+  const letters = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 850;
+    c.height = 200;
+    const g = c.getContext("2d");
+    g.fillStyle = "white";
+    g.fillRect(0, 0, 850, 200);
+    g.fillStyle = "black";
+    g.font = "bold 70px Arial";
+    g.fillText("HELLO WORLD", 60, 125);
+    return c.toDataURL().split(",")[1];
+  });
+  await input.setInputFiles({ ...png, buffer: Buffer.from(letters, "base64") });
+  await click("OCR");
+  await click("Scan text");
+  await page.waitForFunction(
+    () => document.querySelector("textarea")?.value.includes("HELLO"),
+    null,
+    { timeout: 45000 },
+  );
+  assert.match((await get("Save TXT")).toString(), /WORLD/);
+  console.log("Local OCR passed");
+  await page.reload();
+  const hindi = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1000;
+    c.height = 240;
+    const g = c.getContext("2d");
+    g.fillStyle = "white";
+    g.fillRect(0, 0, c.width, c.height);
+    g.fillStyle = "black";
+    g.font = "80px Nirmala UI, sans-serif";
+    g.fillText("भारत मेरा देश है", 60, 150);
+    return c.toDataURL().split(",")[1];
+  });
+  const hindiPDF = await PDFDocument.create();
+  const picture = await hindiPDF.embedPng(Buffer.from(hindi, "base64"));
+  hindiPDF.addPage([500, 120]).drawImage(picture, { width: 500, height: 120 });
+  await input.setInputFiles({
+    name: "hindi.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await hindiPDF.save()),
+  });
+  await click("OCR");
+  await page.getByLabel("Language").selectOption("hin");
+  await click("Scan text");
+  await page.waitForFunction(
+    () => !document.querySelector("textarea")?.disabled,
+  );
+  const recognized = await page.locator("textarea").inputValue();
+  console.log("Hindi OCR on raster PDF:", recognized);
+  assert.match(recognized, /भारत|देश/);
+  assert(
+    (await JSZip.loadAsync(await get("Save Word"))).file("word/document.xml"),
+  );
 } finally {
   await browser?.close();
   await server.close();

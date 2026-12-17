@@ -1,7 +1,35 @@
 import { defineConfig } from "vite";
 import { localLinks } from "./local/plugin.mjs";
+import { readFileSync } from "node:fs";
+const packs = ["eng", "hin"].map((lang) => ({
+  fileName: "ocr/" + lang + ".traineddata.gz",
+  path:
+    "node_modules/@tesseract.js-data/" +
+    lang +
+    "/4.0.0_best_int/" +
+    lang +
+    ".traineddata.gz",
+}));
 export default defineConfig({
   plugins: [
+    {
+      name: "local-ocr-models",
+      generateBundle() {
+        for (const pack of packs)
+          this.emitFile({
+            type: "asset",
+            fileName: pack.fileName,
+            source: readFileSync(pack.path),
+          });
+      },
+      configureServer(server) {
+        for (const pack of packs)
+          server.middlewares.use("/" + pack.fileName, (_req, res) => {
+            res.setHeader("Content-Type", "application/octet-stream");
+            res.end(readFileSync(pack.path));
+          });
+      },
+    },
     {
       name: "byteforge-local",
       configureServer: localLinks,

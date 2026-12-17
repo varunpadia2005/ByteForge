@@ -16,6 +16,8 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
     "@mediapipe/tasks-vision": "^1.4.0",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/hin": "^1.0.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "docx": "^9.17.0",
@@ -27,6 +29,7 @@
     "pptxgenjs": "4.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.4"
   },

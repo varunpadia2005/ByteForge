@@ -47,7 +47,7 @@ For the optional live test, start the app locally on port 5173, run the build an
 - **File Doctor** compares the detected signature with the filename and shows basic file properties. It is not a malware scanner.
 - Select **PDF** for images, or load PDFs to select pages such as `3,1-2`, rotate and merge. Page copying may discard interactive fields, links or signatures. Keep originals.
 - **Media Lab** loads FFmpeg WebAssembly on first export. Use small clips. Preview support depends on browser codecs. Try MP4, MOV, WebM, GIF, frame extraction or audio output in MP3, WAV, FLAC, M4A or AAC. A video needs an audio stream for audio extraction.
-- PDF inputs can also export JPG, PNG or WebP (ZIP for multiple pages), searchable text as TXT or DOCX, and a PPTX slide image per page. Word conversion extracts text without reconstructing layout. Scans require separate OCR for text.
+- PDF inputs can also export JPG, PNG or WebP (ZIP for multiple pages), searchable text as TXT or DOCX, and a PPTX slide image per page. Word conversion extracts text without reconstructing layout. For scans, select **OCR** beside the input name. Choose English or Hindi and select page numbers (page 1 by default, clear for all). Review the result before copying or saving TXT or Word. OCR discards layout, and accuracy depends on image quality. Language data and the web worker load from the app's own assets.
 - **Compress** automatically previews a single image or PDF up to 12 MB. Change quality to recompute the actual output. For videos and larger inputs, use Transform to preview before saving. Video export supports MP4, MOV, WebM, MKV and AVI. Browser playback support varies.
 - PDF compression flattens pages to JPEG, discarding selectable text and interactive elements. Lowering the target can reduce DPI and quality. This is most useful for large scanned documents. Already compact text PDFs can grow. Keep the original when the reduction check fails.
 
@@ -55,13 +55,15 @@ For the optional live test, start the app locally on port 5173, run the build an
 
 1 KB means 1024 bytes. Under is inclusive. The engine adjusts lossy quality when needed, keeping explicitly requested dimensions. Compress can also downscale images when both dimensions are blank and the option is enabled. PNG uses lossless canvas encoding. Exact and Between can increase JPG and PNG bytes with JPEG comment segments or an ancillary PNG chunk after encoding. This does not restore quality. Upload services may strip or reject padding. Tiny gaps may not fit a chunk. Check the actual output size and warnings. Missed targets remain available for manual download.
 
-Image output is capped at 32 megapixels, 16384 pixels per side and 32 MiB of added padding. Memory limits vary by device. The app does not provide Office conversion, universal format support, arbitrary streaming-site downloads or guaranteed PDF compression.
+Image output is capped at 32 megapixels, 16384 pixels per side and 32 MiB of added padding. Memory limits vary by device. The app does not provide general Office input conversion, universal format support, arbitrary streaming-site downloads or guaranteed PDF compression.
 
 ## Source layout
 
 - `src/main.tsx` handles queue state, settings, shortcuts and downloads.
 - `src/engine.ts` handles file inspection, image rendering, sizing, command parsing and PDF operations.
-- `src/pdf.ts` renders pages and exports documents.
+- `src/pdf.ts` renders pages and exports documents. `src/Scanner.tsx` handles local Tesseract OCR.
+- `src/Studio.tsx` and `src/PdfStudio.tsx` provide the image and page editors.
+- `src/Workflows.tsx` manages presets. `src/session.ts` handles opt-in IndexedDB storage.
 - `local/` contains the optional link helper and its synthetic media test.
 - `src/media.ts` runs the optional FFmpeg worker.
 - `src/widgets.tsx` contains the upload graphic, comparison control and waveform.
