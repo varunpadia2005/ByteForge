@@ -176,7 +176,11 @@ export async function makePDF(files: Blob[]) {
     type: "application/pdf",
   });
 }
-export async function processFile(src: Source, o: Options) {
+export async function processFile(
+  src: Source,
+  o: Options,
+  report?: (percent: number) => void,
+) {
   if (src.issue) throw Error(src.issue);
   if (src.kind === "pdf") {
     if (o.format !== "PDF" || o.flatten) {
@@ -210,7 +214,8 @@ export async function processFile(src: Source, o: Options) {
       type: "application/pdf",
     });
   }
-  if (src.kind !== "image") return (await import("./media")).encode(src, o);
+  if (src.kind !== "image")
+    return (await import("./media")).encode(src, o, report);
   const w = o.w || Math.round(((o.h || src.h) * src.w) / src.h),
     h = o.h || Math.round((w * src.h) / src.w);
   if (

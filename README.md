@@ -17,7 +17,9 @@ Open the local URL printed by Vite. On a fresh checkout, the optional **Video & 
 
 With permission from the rights holder and platform, paste a supported HTTPS video page, choose Best available or a resolution ceiling, and choose Download or Open in ByteForge. The helper requests separate video and audio or a combined source, merges without re-encoding and checks both streams. YouTube, Vimeo and other listed hosts depend on site availability. Login-only, restricted and protected streams are unsupported. For your own YouTube uploads, Studio remains available. Direct file uses the browser and requires cross-origin access.
 
-The local endpoint is only registered in Vite dev and preview, never in the static site bundle. It accepts one job at a time with a 15-minute timeout and a 1 GiB per-stream selection limit where sizes are available. Do not expose the Vite server on the internet. Temporary files are removed after the request. Keep dependencies updated if a site changes.
+The local endpoint is only registered in Vite dev and preview, never in the static site bundle. It accepts one job at a time. Jobs stop after about 90 seconds without progress. There is a 1 GiB per-stream limit where sizes are available. Do not expose the Vite server on the internet. Verified downloads are kept in temporary storage for ten minutes for the Save again link. Normal failures and cancellation trigger cleanup. Keep dependencies updated if a site changes.
+
+The status panel shows elapsed time, track progress, bytes, speed and ETA where available. ByteForge checks candidate streams, prefers direct transfers at equal resolution and frame rate, and stops on missing fragments. The output container depends on the selected codecs. Keep the panel open until the browser starts the download.
 
 ## Verification
 
@@ -29,6 +31,8 @@ npm test
 ```
 
 Tests launch an installed Microsoft Edge browser via Playwright. Set `BROWSER_CHANNEL=chrome` to use installed Chrome instead. For the extended suite, run `.venv/Scripts/python local/test_media.py` on Windows or `.venv/bin/python local/test_media.py` on macOS/Linux after building, then set the environment variable `MEDIA_FIXTURE=dist/source.mp4` before running npm test. The Python test simulates a video site over loopback with separate picture and sound, without contacting external sites. The suite uses synthetic files, reads actual downloads, and writes desktop and mobile screenshots in the ignored dist folder.
+
+For the optional live test, start the app locally on port 5173, run the build and helper setup, then run `node local/test-live.mjs`. This contacts YouTube for a short downloader test clip and checks cancellation, retry, the downloaded resolution, audio/video decoding and re-saving. It expects the clip to remain available at 1080p.
 
 ## Quick tour
 

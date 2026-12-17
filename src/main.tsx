@@ -100,6 +100,18 @@ function App() {
     [saved, save] = useState<Options | undefined>(() =>
       JSON.parse(localStorage.workflow || "null"),
     );
+  const [elapsed, tick] = useState(0),
+    [mediaProgress, report] = useState<number>();
+  useEffect(() => {
+    tick(0);
+    if (!busy) return;
+    const start = Date.now();
+    const id = setInterval(
+      () => tick(Math.floor((Date.now() - start) / 1000)),
+      1000,
+    );
+    return () => clearInterval(id);
+  }, [busy]);
   const input = useRef<HTMLInputElement>(null),
     bar = useRef<HTMLInputElement>(null);
   const active = rows[index],
@@ -254,7 +266,12 @@ function App() {
         if (portal && r.kind !== "image")
           throw Error("Portal Mode accepts images only");
         const f = outputFor(r);
-        const blob = await processFile(r, { ...defaults, ...o, format: f });
+        report(undefined);
+        const blob = await processFile(
+          r,
+          { ...defaults, ...o, format: f },
+          report,
+        );
         let info = blob.type === "application/zip" ? "Page images" : f,
           pass = true;
         if (blob.type.startsWith("image/") && f !== "GIF") {
@@ -307,6 +324,7 @@ function App() {
       setRows([...list]);
     }
     work("");
+    report(undefined);
     note(count + " of " + list.length + " processed within settings");
   }
   async function bundle(merge = false) {
@@ -1068,7 +1086,23 @@ function App() {
           )}
         </fieldset>
         <div className="action">
-          {msg && <small>{msg}</small>}
+          {busy ? (
+            <div role="status" className="downloadStatus">
+              <div className="line">
+                {mediaProgress == null
+                  ? "Working…"
+                  : "Encoding · " + mediaProgress + "%"}
+                <code>{elapsed}s</code>
+              </div>
+              <progress
+                aria-label="Task progress"
+                value={mediaProgress}
+                max="100"
+              />
+            </div>
+          ) : (
+            msg && <small>{msg}</small>
+          )}
           <button
             id="forge"
             disabled={

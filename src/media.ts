@@ -2,7 +2,11 @@ import { FFmpeg } from "@ffmpeg/ffmpeg";
 import coreURL from "@ffmpeg/core?url";
 import wasmURL from "@ffmpeg/core/wasm?url";
 import { audio, type Source, type Options } from "./engine";
-export async function encode(src: Source, o: Options) {
+export async function encode(
+  src: Source,
+  o: Options,
+  report?: (percent: number) => void,
+) {
   const ff = new FFmpeg();
   try {
     await ff.load({
@@ -101,6 +105,11 @@ export async function encode(src: Source, o: Options) {
           audioRate + "k",
         );
     }
+    if (duration > 0 && report)
+      ff.on("progress", ({ time }) => {
+        if (time >= 0)
+          report(Math.min(99, Math.floor(time / 10000 / duration)));
+      });
     if (await ff.exec([...args, out]))
       throw Error(
         detail || "Media export failed. Check streams, dimensions and trim.",

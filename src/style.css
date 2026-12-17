@@ -811,3 +811,21 @@ article input {
 .stage:has(.pages) {
   min-height: 430px;
 }
+.downloadStatus {
+  margin-top: 12px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.downloadStatus progress {
+  width: 100%;
+  accent-color: var(--lime);
+  height: 9px;
+  margin: 10px 0;
+}
+.downloadStatus b {
+  white-space: normal;
+}
+.downloadStatus a {
+  display: block;
+  margin-top: 8px;
+}
