@@ -95,7 +95,12 @@ export async function movie(
       inputs = 0;
     ff.on("log", ({ message }) => {
       if (/Stream #.*Audio:/.test(message)) sound = true;
-      if (/error|invalid|no such filter/i.test(message)) detail = message;
+      if (
+        /error|invalid|failed|could not|non.monoton|no such filter|unsupported|not divisible|incorrect|not supported|smaller than/i.test(
+          message,
+        )
+      )
+        detail = (detail + " " + message).slice(-650);
     });
     const sources = new Map<Source, { id: number; sound: boolean }>();
     async function input(src: Source) {
@@ -120,7 +125,7 @@ export async function movie(
       filters.push(
         "[" +
           id +
-          ":v]trim=start=" +
+          ":v]setpts=PTS-STARTPTS,trim=start=" +
           c.start +
           ":end=" +
           c.end +
@@ -139,11 +144,11 @@ export async function movie(
       const audio = sound
         ? "[" +
           id +
-          ":a]atrim=start=" +
+          ":a]aresample=48000:async=1:first_pts=0,atrim=start=" +
           c.start +
           ":end=" +
           c.end +
-          ",asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=" +
+          ",asetpts=N/SR/TB,aformat=channel_layouts=stereo,volume=" +
           c.volume / 100 +
           ",apad"
         : "anullsrc=r=48000:cl=stereo";
@@ -153,17 +158,18 @@ export async function movie(
         captions.push({ at: duration, end: duration + len, text: c.caption });
       duration += len;
     }
-    filters.push(
-      links.join("") + "concat=n=" + clips.length + ":v=1:a=1[video][audio]",
-    );
-    let v = "video",
-      a = "audio";
+    if (clips.length > 1)
+      filters.push(
+        links.join("") + "concat=n=" + clips.length + ":v=1:a=1[video][audio]",
+      );
+    let v = clips.length > 1 ? "video" : "v0",
+      a = clips.length > 1 ? "audio" : "a0";
     if (music) {
       const data = await input(music);
       if (!data.sound) throw Error("Choose a readable soundtrack");
       filters.push(
         "[" + data.id + ":a]volume=" + mix / 100 + "[music]",
-        "[audio][music]amix=inputs=2:duration=first:normalize=0[mixed]",
+        "[" + a + "][music]amix=inputs=2:duration=first:normalize=0[mixed]",
       );
       a = "mixed";
     }

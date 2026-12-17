@@ -119,8 +119,17 @@ export default function Recorder({ save, download, lock }: Props) {
         clean();
         return;
       }
-      const type = audioOnly ? "audio/webm" : "video/webm";
-      if (!MediaRecorder.isTypeSupported(type))
+      // Some browsers default to AV1, which our local timeline cannot decode.
+      const type = audioOnly
+        ? "audio/webm"
+        : ["vp8", "vp9"]
+            .map(
+              (codec) =>
+                "video/webm;codecs=" + codec + (sounds.length ? ",opus" : ""),
+            )
+            .find((value) => MediaRecorder.isTypeSupported(value));
+
+      if (!type || !MediaRecorder.isTypeSupported(type))
         throw Error("WebM recording unavailable. Try Chrome or Edge.");
       const rec = new MediaRecorder(combined, { mimeType: type });
       record.current = rec;
