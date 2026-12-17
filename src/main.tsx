@@ -1,3 +1,4 @@
+import Workflows, { outputName } from "./Workflows";
 const PdfStudio = lazy(() => import("./PdfStudio"));
 import { lazy, Suspense } from "react";
 const Studio = lazy(() =>
@@ -102,9 +103,7 @@ function App() {
     [light, theme] = useState(localStorage.theme !== "dark"),
     [small, collapse] = useState(false),
     [msg, say] = useState(""),
-    [saved, save] = useState<Options | undefined>(() =>
-      JSON.parse(localStorage.workflow || "null"),
-    );
+    [queued, queue] = useState(false);
   const [elapsed, tick] = useState(0),
     [mediaProgress, report] = useState<number>();
   useEffect(() => {
@@ -295,6 +294,12 @@ function App() {
     const timer = setTimeout(() => void run(), 750);
     return () => clearTimeout(timer);
   }, [live, active?.url, o, tool, rows.length, busy, modal]);
+  useEffect(() => {
+    if (queued && !busy) {
+      queue(false);
+      void run();
+    }
+  }, [queued, busy]);
   async function run() {
     toggleOriginal(false);
     const list: Row[] = reset(rows);
@@ -341,8 +346,8 @@ function App() {
           pass = pass && blob.size <= o.mediaMB * 1048576;
         if (tool === "Compress" && blob.size >= r.file.size) pass = false;
         const name =
-          r.file.name.replace(/\.[^.]+$/, "") +
-          "-forged." +
+          outputName(r.file.name, o.pattern, i) +
+          "." +
           (blob.type === "application/zip"
             ? "zip"
             : f === "Frame"
@@ -1204,7 +1209,9 @@ function App() {
       {modal && (
         <div className="overlay" onClick={() => show("")}>
           <article
-            className={modal.endsWith("Studio") ? "editor" : ""}
+            className={
+              modal.endsWith("Studio") || modal === "Workflows" ? "editor" : ""
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="line">
@@ -1244,30 +1251,17 @@ function App() {
                 </p>
               </>
             ) : modal === "Workflows" ? (
-              <>
-                <button
-                  onClick={() => {
-                    save(o);
-                    localStorage.workflow = JSON.stringify(o);
-                  }}
-                >
-                  <Save />
-                  Save current settings {saved ? "(replace)" : ""}
-                </button>
-                {saved && (
-                  <button
-                    disabled={!!busy}
-                    onClick={() => {
-                      patch(saved);
-                      show("");
-                    }}
-                  >
-                    <Check />
-                    Apply {saved.format} · {saved.q}% · {saved.w || "auto"} ×{" "}
-                    {saved.h || "auto"}
-                  </button>
-                )}
-              </>
+              <Workflows
+                current={{ ...o, format }}
+                count={busy ? 0 : rows.length}
+                apply={(settings, run) => {
+                  if (busy) return;
+                  setTool("Workspace");
+                  patch(settings);
+                  show("");
+                  queue(run);
+                }}
+              />
             ) : modal === "Shortcuts" ? (
               <p>
                 Ctrl K · Magic command

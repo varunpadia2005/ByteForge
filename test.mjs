@@ -149,6 +149,20 @@ try {
     state: "detached",
   });
   console.log("Studio crop, undo/redo and restore passed");
+  await click("Workflows");
+  await click("Web pack · 100 KB");
+  await page.getByLabel("Workflow name").fill("Social");
+  await page.getByLabel("Watermark").fill("Sample");
+  await click("Save workflow");
+  await page.keyboard.press("Escape");
+  await click("Workflows");
+  await click("Social");
+  await click("Run on 1");
+  await page.waitForSelector(".result");
+  assert.equal(await page.locator(".result b").innerText(), "web-001.webp");
+  assert.equal((await get("Download")).toString("ascii", 8, 12), "WEBP");
+  await page.getByTitle("Reset", { exact: true }).click();
+  console.log("Named workflows, watermark and numbering passed");
   const cmd = page.locator(".cmd input");
   async function transform(command) {
     await cmd.fill(command);

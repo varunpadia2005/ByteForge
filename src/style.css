@@ -984,3 +984,43 @@ article input {
       border-color 0.2s;
   }
 }
+.recipes {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) 2fr;
+  gap: 24px;
+}
+.recipes section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.recipes input {
+  margin: 0;
+  max-width: 100%;
+}
+.recipes input[type="text"] {
+  background: var(--box);
+  border-radius: 6px;
+  padding: 12px;
+  width: 100%;
+}
+.recipes .row {
+  gap: 4px;
+}
+.recipes .row button:first-child {
+  flex: 1;
+}
+.recipes .fields > select {
+  width: auto;
+}
+.recipes .editbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 680px) {
+  .recipes {
+    grid-template-columns: 1fr;
+  }
+}

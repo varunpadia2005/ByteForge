@@ -1,5 +1,7 @@
 export const defaults = {
   format: "",
+  watermark: "",
+  pattern: "",
   dpi: 144,
   flatten: false,
   shrink: false,
@@ -251,6 +253,25 @@ export async function processFile(
     dh = o.fit === "Stretch" ? h : scale * src.h;
   ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
   img.close();
+  function stamp() {
+    if (!o.watermark.trim()) return;
+    const size = Math.max(1, Math.min(c.width / 20, c.height / 10));
+    ctx.save();
+    ctx.font = "600 " + size + "px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "bottom";
+    ctx.shadowColor = "black";
+    ctx.shadowBlur = size / 5;
+    ctx.fillStyle = "rgba(255,255,255,.9)";
+    ctx.fillText(
+      o.watermark,
+      c.width - size * 0.5,
+      c.height - size * 0.5,
+      c.width * 0.9,
+    );
+    ctx.restore();
+  }
+  stamp();
   async function render(q: number) {
     const blob = await new Promise<Blob>((ok, fail) =>
       c.toBlob(
@@ -298,6 +319,7 @@ export async function processFile(
         }
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(original, 0, 0, c.width, c.height);
+        stamp();
         out = await render(o.q);
       }
     } finally {
