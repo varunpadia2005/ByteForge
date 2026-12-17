@@ -65,3 +65,7 @@ Image output is capped at 32 megapixels, 16384 pixels per side and 32 MiB of add
 - `test.mjs` exercises the built app in a browser.
 
 Build output, installed packages and local secrets are excluded from Git. Dependencies retain their own licenses. The optional @ffmpeg/core package declares GPL-2.0-or-later. Review dependency redistribution requirements before publishing a bundled build.
+
+## Portrait AI
+
+Choose Edit image → Portrait AI → Remove background. Choose transparent or a solid replacement and export PNG for transparency. Designed for people, with approximate edges around hair and fine details. Processing uses the locally bundled [Google MediaPipe Selfie Segmenter model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite) and the MediaPipe Tasks Vision runtime. See the [model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and [MediaPipe license](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE). Set PORTRAIT_FIXTURE to a local portrait for the optional foreground coverage test.

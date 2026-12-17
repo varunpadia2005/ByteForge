@@ -44,14 +44,27 @@ type Op = {
   color: string;
   text: string;
   size: number;
+  mask?: HTMLCanvasElement;
 };
 export function render(source: HTMLCanvasElement, ops: Op[]) {
   let c = document.createElement("canvas");
   c.width = source.width;
   c.height = source.height;
   c.getContext("2d")!.drawImage(source, 0, 0);
-  for (const { mode, points, color, text, size } of ops) {
+  for (const { mode, points, color, text, size, mask } of ops) {
     const ctx = c.getContext("2d")!;
+    if (mask) {
+      ctx.save();
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.drawImage(mask, 0, 0, c.width, c.height);
+      if (color) {
+        ctx.globalCompositeOperation = "destination-over";
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, c.width, c.height);
+      }
+      ctx.restore();
+      continue;
+    }
     if (mode === "Rotate" || mode === "Flip" || mode === "Adjust") {
       const out = document.createElement("canvas");
       out.width = mode === "Rotate" ? c.height : c.width;
@@ -127,6 +140,25 @@ export function Studio({
     [drag, trace] = useState<Point[]>([]),
     [adjust, change] = useState([100, 100, 100]);
   const hist = useHistory<Op[]>([]);
+  const [working, work] = useState(false),
+    [transparent, clear] = useState(true);
+  async function remove() {
+    work(true);
+    fail("");
+    try {
+      const mask = await (
+        await import("./portrait")
+      ).portraitMask(canvas.current!);
+      hist.push([
+        ...hist.value,
+        { ...op("Portrait"), mask, color: transparent ? "" : color },
+      ]);
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      work(false);
+    }
+  }
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (source) return;
@@ -222,10 +254,16 @@ export function Studio({
     z = drag[drag.length - 1];
   return (
     <div className="studio">
-      <div className="editbar">
+      <div className="editbar" inert={working}>
         {hist.buttons}
         {!source && (
           <>
+            <button
+              className={mode === "Portrait" ? "current" : ""}
+              onClick={() => choose("Portrait")}
+            >
+              Portrait AI
+            </button>
             <button title="Rotate clockwise" onClick={() => commit("Rotate")}>
               <RotateCw />
             </button>
@@ -259,7 +297,7 @@ export function Studio({
             ref={canvas}
             style={{ filter: mode === "Adjust" ? filter : "none" }}
             onPointerDown={(e) => {
-              if (!base || mode === "Adjust") return;
+              if (!base || mode === "Adjust" || mode === "Portrait") return;
               if (mode === "Text") {
                 commit(mode, [point(e)]);
                 return;
@@ -304,7 +342,30 @@ export function Studio({
         </div>
       </div>
       <div className="editbar">
-        {mode === "Crop" ? (
+        {mode === "Portrait" ? (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={transparent}
+                onChange={() => clear(!transparent)}
+              />{" "}
+              Transparent
+            </label>
+            {!transparent && (
+              <input
+                type="color"
+                aria-label="Backdrop"
+                value={color}
+                onChange={(e) => ink(e.target.value)}
+              />
+            )}
+            <p>People only · Runs locally · Export PNG for transparency</p>
+            <button disabled={working || !base} onClick={remove}>
+              {working ? "Detecting person…" : "Remove background"}
+            </button>
+          </>
+        ) : mode === "Crop" ? (
           <>
             <select
               aria-label="Aspect ratio"
@@ -381,7 +442,7 @@ export function Studio({
         <small>{error}</small>
         <button
           className="primary"
-          disabled={!base}
+          disabled={!base || working}
           onClick={async () => {
             try {
               const output =

@@ -83,6 +83,30 @@ try {
       throw Error(await page.locator("main").innerText());
   }
   const input = page.locator("input[type=file]");
+  if (process.env.PORTRAIT_FIXTURE) {
+    await input.setInputFiles(process.env.PORTRAIT_FIXTURE);
+    await click("Edit image");
+    await click("Portrait AI");
+    await click("Remove background");
+    await page.waitForFunction(
+      () =>
+        !document.querySelector('[title="Undo"]').disabled ||
+        document.querySelector(".studio small").textContent,
+    );
+    const coverage = await page.locator(".surface canvas").evaluate((c) => {
+      const ctx = c.getContext("2d");
+      const alpha = ctx
+        .getImageData(0, 0, c.width, c.height)
+        .data.filter((_, i) => i % 4 === 3);
+      return [
+        alpha.filter((x) => x < 10).length,
+        alpha.filter((x) => x > 245).length,
+      ];
+    });
+    console.log("Transparent and foreground pixels", coverage);
+    assert(coverage.every((x) => x > 10000));
+    await page.reload();
+  }
   await input.setInputFiles(png);
   await page.waitForSelector(".preview");
   await click("Edit image");
@@ -90,6 +114,20 @@ try {
   await page.waitForFunction(
     () => document.querySelector(".surface canvas")?.width === 800,
   );
+  await click("Portrait AI");
+  await click("Remove background");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".studio small").textContent ||
+      !document.querySelector('[title="Undo"]').disabled,
+    null,
+    { timeout: 45000 },
+  );
+  const detection = await page.locator(".studio small").innerText();
+  if (detection) assert.match(detection, /No person detected/);
+  else await page.getByTitle("Undo", { exact: true }).click();
+  console.log("Local portrait inference passed");
+  await click("Crop");
   const bounds = await canvas.boundingBox();
   await page.mouse.move(bounds.x + 5, bounds.y + 5);
   await page.mouse.down();
