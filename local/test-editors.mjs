@@ -130,6 +130,39 @@ try {
   console.log(
     "Video passed: split, trim, merge, order, music over silence, caption pixels, duration, queue",
   );
+  await open("dist/song.wav");
+  await click("Edit audio");
+  await page.getByLabel("Start (s)").fill("1");
+  await page.getByLabel("End (s)").fill("2");
+  await page.getByLabel("Fade in (s)").fill("0.3");
+  await page.getByLabel("Fade out (s)").fill("0.3");
+  await page.getByLabel("Gain", { exact: true }).fill("50");
+  await page.getByLabel("Noise gate").selectOption("-40");
+  await page.locator(".pick input").setInputFiles("dist/song.wav");
+  await page.waitForFunction(
+    () => document.querySelectorAll(".track button").length === 2,
+  );
+  await page.getByLabel("End (s)").fill("1");
+  await page.locator("article").getByLabel("Mono", { exact: true }).check();
+  await page.screenshot({ path: "dist/audio.png" });
+  await click("Preview mix");
+  const wav = await get("Download WAV");
+  const mix = samples(wav);
+  assert.equal(mix.length, 96000);
+  const mid = rms(mix.slice(19000, 23000));
+  assert(mid > 0.035 && mid < 0.05);
+  assert(
+    rms(mix.slice(0, 1000)) < mid / 5 && rms(mix.slice(47000, 48000)) < mid / 5,
+  );
+  assert(rms(mix.slice(68000, 72000)) > mid * 1.9);
+  await click("Back to edit");
+  await page.getByLabel("Noise gate").selectOption("-15");
+  await page.getByLabel("Normalize").check();
+  await click("Preview mix");
+  const gated = samples(await get("Download WAV"));
+  assert(rms(gated.slice(50000)) < 0.001);
+  assert(rms(gated.slice(19000, 23000)) > 0.6);
+  console.log("Audio passed: trim, merge, fades, gain, gate and normalization");
 } finally {
   await browser?.close();
   await server.close();

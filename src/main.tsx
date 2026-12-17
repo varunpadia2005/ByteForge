@@ -1,3 +1,4 @@
+const AudioStudio = lazy(() => import("./AudioStudio"));
 const Timeline = lazy(() => import("./Timeline"));
 import { useSession } from "./session";
 import Workflows, { outputName } from "./Workflows";
@@ -252,7 +253,7 @@ function App() {
       busy ||
       modal.endsWith("Studio") ||
       modal === "OCR Scanner" ||
-      (!fromEditor && modal === "Video timeline")
+      (!fromEditor && ["Audio editor", "Video timeline"].includes(modal))
     )
       return;
     work("Inspecting…");
@@ -595,6 +596,15 @@ function App() {
             <>
               <div className="line">
                 <b>{active.file.name}</b>
+                {active.kind === "audio" && (
+                  <button
+                    className="outline"
+                    disabled={!!busy}
+                    onClick={() => show("Audio editor")}
+                  >
+                    Edit audio
+                  </button>
+                )}
                 {active.kind === "video" && active.type !== "GIF" && (
                   <button
                     className="outline"
@@ -1253,6 +1263,7 @@ function App() {
               modal.endsWith("Studio") ||
               modal === "OCR Scanner" ||
               modal === "Workflows" ||
+              modal === "Audio editor" ||
               modal === "Video timeline"
                 ? "editor"
                 : ""
@@ -1265,7 +1276,18 @@ function App() {
                 <X />
               </button>
             </div>
-            {modal === "Video timeline" && active ? (
+            {modal === "Audio editor" && active ? (
+              <Suspense fallback="Opening editor…">
+                <AudioStudio
+                  src={active}
+                  download={download}
+                  save={(file) => {
+                    show("");
+                    void add([file], true);
+                  }}
+                />
+              </Suspense>
+            ) : modal === "Video timeline" && active ? (
               <Suspense fallback="Opening timeline…">
                 <Timeline
                   src={active}
