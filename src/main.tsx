@@ -66,6 +66,7 @@ import "@fontsource-variable/inter/index.css";
 import "@fontsource-variable/space-grotesk/index.css";
 import "@fontsource-variable/jetbrains-mono/index.css";
 import "./style.css";
+import "./motion.css";
 
 type Result = {
   blob: Blob;
@@ -98,6 +99,7 @@ function download(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
 function App() {
+  const [quiet, reduce] = useState(localStorage.motion === "off");
   const [recording, lock] = useState(false);
   const [rows, setRows] = useState<Row[]>([]),
     [index, select] = useState(0),
@@ -450,6 +452,7 @@ function App() {
         "app " +
         (light ? "light " : "") +
         (small ? "small " : "") +
+        (quiet ? "quiet " : "") +
         (drag ? "drag" : "")
       }
       onDragOver={(e) => {
@@ -558,7 +561,7 @@ function App() {
       </nav>
       <main>
         <div className="line">
-          <h1>{tool}</h1>
+          <h1 key={tool}>{tool}</h1>
           <div className="row">
             <button
               title="Record"
@@ -579,7 +582,26 @@ function App() {
         </div>
         <section className="stage">
           {!active ? (
-            <div className="drop" onClick={upload}>
+            <div
+              className="drop"
+              onClick={upload}
+              onPointerMove={(e) => {
+                if (
+                  quiet ||
+                  e.pointerType !== "mouse" ||
+                  window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                )
+                  return;
+                const r = e.currentTarget.getBoundingClientRect(),
+                  x = e.clientX - r.left,
+                  y = e.clientY - r.top;
+                const s = e.currentTarget.style;
+                s.setProperty("--px", x + "px");
+                s.setProperty("--py", y + "px");
+                s.setProperty("--tilt-x", (x / r.width - 0.5) * 22 + "deg");
+                s.setProperty("--tilt-y", (0.5 - y / r.height) * 17 + "deg");
+              }}
+            >
               <Stack />
               <h2>
                 {drag
@@ -1252,7 +1274,16 @@ function App() {
             className="primary"
             onClick={active ? run : upload}
           >
-            <Zap />
+            {busy ? (
+              <span className="meter" aria-hidden>
+                <i />
+                <i />
+                <i />
+                <i />
+              </span>
+            ) : (
+              <Zap />
+            )}
             {busy || (rows.length > 1 ? "Transform all" : "Transform")}
           </button>
         </div>
@@ -1354,6 +1385,17 @@ function App() {
               logs.map((l, i) => <p key={i}>{l}</p>)
             ) : modal === "Settings" ? (
               <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={quiet}
+                    onChange={(e) => {
+                      reduce(e.target.checked);
+                      localStorage.motion = e.target.checked ? "off" : "on";
+                    }}
+                  />{" "}
+                  Reduce animations
+                </label>
                 <label>
                   <input
                     type="checkbox"

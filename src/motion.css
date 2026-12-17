@@ -1,0 +1,276 @@
+/* Movement follows actions. Keep previews and the native media players still. */
+@keyframes lift-in {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@keyframes panel-in {
+  from {
+    opacity: 0.3;
+    scale: 0.97;
+    translate: 0 15px;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+@keyframes assemble {
+  from {
+    opacity: 0;
+    translate: 0 -22px;
+  }
+  70% {
+    opacity: 1;
+    translate: 0 3px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 #ff583c77;
+  }
+  100% {
+    box-shadow: 0 0 0 8px #ff583c00;
+  }
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  to {
+    transform: translateX(430%) skewX(-20deg);
+  }
+}
+@keyframes meter {
+  from {
+    scale: 1 0.23;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+@keyframes pop {
+  from {
+    scale: 0.8;
+  }
+  65% {
+    scale: 1.1;
+  }
+  to {
+    scale: 1;
+  }
+}
+@keyframes reveal-track {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.recording:before {
+  content: "";
+  display: inline-block;
+  border-radius: 50%;
+  width: 8px;
+  height: 8px;
+  background: #ef563d;
+  margin-right: 9px;
+}
+.meter {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  gap: 3px;
+}
+.meter i {
+  display: block;
+  width: 3px;
+  height: 80%;
+  background: currentColor;
+  border-radius: 2px;
+}
+.drop {
+  position: relative;
+  border-radius: inherit;
+  isolation: isolate;
+}
+.drop:before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    190px circle at var(--px, 50%) var(--py, 42%),
+    color-mix(in srgb, var(--lime) 10%, transparent),
+    transparent
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drop:before {
+    transition: opacity 0.3s;
+  }
+  .drop:hover:before {
+    opacity: 1;
+  }
+  .drop .stack {
+    overflow: visible;
+    transition: transform 0.26s ease-out;
+  }
+  .drop:hover .stack {
+    transform: perspective(560px) rotateX(var(--tilt-y, 0deg))
+      rotateY(var(--tilt-x, 0deg)) translateY(-4px);
+  }
+  .stack > g:not(:first-of-type) {
+    transition: translate 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    animation: assemble 0.5s backwards;
+  }
+  .stack > g:nth-of-type(3) {
+    animation-delay: 0.09s;
+  }
+  .stack > g:nth-of-type(4) {
+    animation-delay: 0.18s;
+  }
+  .drop:hover .stack > g:nth-of-type(4),
+  .drag .stack > g:nth-of-type(4) {
+    translate: 0 -9px;
+  }
+  .drop:hover .stack > g:nth-of-type(2),
+  .drag .stack > g:nth-of-type(2) {
+    translate: 0 6px;
+  }
+  .drag .stack {
+    transform: scale(1.08);
+  }
+  .drag .stack svg {
+    animation: pop 0.68s infinite;
+  }
+  .overlay article {
+    animation: panel-in 0.21s ease-out;
+  }
+  .entry,
+  .result,
+  .preview,
+  .sheet,
+  .timeline,
+  .track button,
+  main h1,
+  .pipeline span,
+  .drop h2,
+  .drop p,
+  .types span {
+    animation: lift-in 0.22s backwards;
+  }
+  .types span:nth-child(2),
+  .pipeline span:nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .types span:nth-child(3),
+  .pipeline span:nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .types span:nth-child(4),
+  .pipeline span:nth-child(4) {
+    animation-delay: 150ms;
+  }
+  .current > svg,
+  .themeSwitch svg,
+  .result .primary svg {
+    animation: pop 0.24s;
+  }
+  nav button svg,
+  .toggle i {
+    transition: transform 0.18s;
+  }
+  nav button:hover svg {
+    transform: translateX(2px) scale(1.1);
+  }
+  button:active:not(:disabled) {
+    scale: 0.97;
+  }
+  .primary {
+    position: relative;
+    overflow: hidden;
+  }
+  .primary:after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 34%;
+    background: linear-gradient(90deg, transparent, #fff4, transparent);
+    pointer-events: none;
+    transform: translateX(-120%);
+  }
+  .primary:hover:after {
+    animation: sweep 0.64s ease-out;
+  }
+  .primary:disabled:has(.meter):after {
+    animation: sweep 1.5s infinite;
+  }
+  .meter i {
+    animation: meter 0.46s ease-in-out infinite alternate;
+  }
+  .meter i:nth-child(2) {
+    animation-delay: -0.3s;
+  }
+  .meter i:nth-child(3) {
+    animation-delay: -0.12s;
+  }
+  .meter i:nth-child(4) {
+    animation-delay: -0.38s;
+  }
+  .recording:before {
+    animation: pulse-ring 1.3s infinite;
+  }
+  .soundwave {
+    animation: reveal-track 0.38s ease-out;
+  }
+  .track button {
+    transition:
+      background-color 0.2s,
+      flex-grow 0.24s;
+  }
+  .soundwave i {
+    transition: opacity 0.16s;
+  }
+}
+.app.quiet,
+.app.quiet *,
+.app.quiet *:before,
+.app.quiet *:after {
+  animation: none !important;
+  transition: none !important;
+}
+.app.quiet .drop:hover .stack {
+  transform: none;
+}
+.app.quiet .stack > g {
+  translate: none;
+}
+.app.quiet .drop:before {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .app *,
+  .app *:before,
+  .app *:after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .app .drop:hover .stack {
+    transform: none;
+  }
+}

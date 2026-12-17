@@ -231,6 +231,7 @@ try {
   await click("Stop recording");
   await page.getByText("Edit recording", { exact: true }).waitFor();
   const recorded = await get("Download recording");
+
   assert(samples(recorded).length > 48000);
   run(
     "-xerror",
@@ -242,6 +243,8 @@ try {
     "0:a:0",
     "-fps_mode",
     "passthrough",
+    "-enc_time_base:v",
+    "1:1000",
     "-f",
     "null",
     "-",
@@ -285,10 +288,70 @@ try {
   );
   await page.getByText("Edit recording", { exact: true }).waitFor();
   const webcam = await get("Download recording");
-  run("-xerror", "-i", webcam, "-map", "0:v:0", "-f", "null", "-");
+  run(
+    "-xerror",
+    "-i",
+    webcam,
+    "-map",
+    "0:v:0",
+    "-enc_time_base:v",
+    "1:1000",
+    "-f",
+    "null",
+    "-",
+  );
   assert(await page.evaluate(() => window.testStreams.every((s) => !s.active)));
   console.log(
     "Capture passed: denial, pause and resume, screen and mic mix, browser stop, webcam, WAV, both editors, track cleanup",
+  );
+  await page.reload();
+  await page.locator(".drop").hover();
+  await page.waitForTimeout(700);
+  assert.notEqual(
+    await page
+      .locator(".stack")
+      .evaluate((el) => getComputedStyle(el).transform),
+    "none",
+  );
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Reduce animations").check();
+  await page.reload();
+  await page.waitForSelector(".app.quiet");
+  assert.equal(
+    await page
+      .locator(".stack>g")
+      .last()
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "none",
+  );
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Reduce animations").uncheck();
+  await page.keyboard.press("Escape");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(".drop").hover();
+  assert.equal(
+    await page
+      .locator(".stack")
+      .evaluate((el) => getComputedStyle(el).transform),
+    "none",
+  );
+  for (const [file, editor, ready] of [
+    ["dist/first.mp4", "Edit video", "Render timeline"],
+    ["dist/song.wav", "Edit audio", "Preview mix"],
+  ]) {
+    await open(file);
+    await click(editor);
+    await page.getByText(ready).waitFor();
+    assert(
+      await page
+        .locator("article")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+      "Overflow in " + editor,
+    );
+  }
+  console.log(
+    "Motion, reduced motion, preference persistence, mobile editors passed",
   );
 } finally {
   await browser?.close();

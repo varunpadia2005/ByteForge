@@ -74,3 +74,12 @@ Build output, installed packages and local secrets are excluded from Git. Depend
 ## Portrait AI
 
 Choose Edit image → Portrait AI → Remove background. Choose transparent or a solid replacement and export PNG for transparency. Designed for people, with approximate edges around hair and fine details. Processing uses the locally bundled [Google MediaPipe Selfie Segmenter model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite) and the MediaPipe Tasks Vision runtime. See the [model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and [MediaPipe license](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE). Set PORTRAIT_FIXTURE to a local portrait for the optional foreground coverage test.
+
+## Record and edit
+
+- Choose **Record** on localhost or HTTPS in Chrome or Edge. Pick a screen, webcam or microphone, then grant browser access. Shared audio depends on the selected source and browser. Pause, resume and stop to preview the result. Choose **Edit recording** to continue.
+- Choose **Edit video** on a playable video. Split at the playhead, reorder or trim clips, add a caption per segment and mix music. Render to review the full timeline before saving an MP4. The first clip sets the frame size. Use short clips since browser encoding uses local memory.
+- Choose **Edit audio** to trim and arrange waveforms, adjust gain and fades, gate quiet passages, normalize or mix down to mono. Preview and save as WAV.
+- Enable **Reduce animations** in settings to limit motion. The interface also respects the system motion preference.
+
+After `npm run build`, run `node local/test-editors.mjs` with Edge installed and FFmpeg at `.venv/ffmpeg.exe` on Windows or `.venv/ffmpeg` elsewhere. Set BROWSER_CHANNEL to select another installed Chromium channel. Tests simulate capture sources with generated media and inspect actual exports. Physical devices and the operating system share picker require manual verification.
