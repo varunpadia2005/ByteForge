@@ -28,6 +28,9 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "dist/desktop.png" });
   assert(await page.locator(".app.light").count());
+  await page.setViewportSize({ width: 1784, height: 904 });
+  await page.screenshot({ path: "dist/wide.png" });
+  await page.setViewportSize({ width: 1366, height: 800 });
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await page.reload();
   await page.waitForSelector(".app:not(.light)");

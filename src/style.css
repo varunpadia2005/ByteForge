@@ -32,16 +32,16 @@ fieldset input[type="text"] {
   height: 100dvh;
 }
 .light {
-  --base: #eeeaf7;
-  --pane: #fff9ec;
-  --box: #f2efe9;
-  --border: #dad5d9;
-  --muted: #53607b;
-  --text: #162343;
-  --lime: #4644df;
-  --accent: #373ac7;
-  --shade: #e0dfff;
-  --dot: #bbcae2;
+  --base: #edf0ed;
+  --pane: #fafbf8;
+  --box: #eef1ed;
+  --border: #d8dfda;
+  --muted: #526460;
+  --text: #172e2b;
+  --lime: #087363;
+  --accent: #006453;
+  --shade: #d8eee6;
+  --dot: #c4d7ce;
   color-scheme: light;
 }
 button,
@@ -841,42 +841,31 @@ article input {
 .themeSwitch svg {
   color: var(--accent);
 }
-.light .primary,
-.light .primary:hover {
-  background: linear-gradient(115deg, #384be5, #6135d7);
+.light .primary {
+  background: linear-gradient(#0b7969, #056556);
   color: white;
   box-shadow:
-    0 4px 10px #4036bb22,
-    inset 0 1px 0 #ffffff38;
+    0 3px 7px #0745341c,
+    inset 0 1px 0 #ffffff30;
 }
 .light .primary:hover {
-  box-shadow: 0 5px 14px #4036bb38;
+  box-shadow: 0 4px 12px #07453430;
 }
-.light main {
-  background: linear-gradient(155deg, #ebe6f7, #e0e8f7);
-}
-.light header,
+.light nav,
 .light footer {
-  background: #faf2df;
+  background: #f4f6f2;
 }
 .light .cmd {
-  background: #fffaf0;
-  border-color: #d9cfc1;
-}
-.light nav {
-  background: linear-gradient(170deg, #fff8e9, #f7eeda);
-}
-.light .queue {
-  background: #fff8e9;
+  background: #f1f4f0;
 }
 .light .drop {
-  background: radial-gradient(ellipse at center, #edf1ff 10%, transparent 72%);
+  background: radial-gradient(ellipse at center, #f7faf6 20%, transparent 76%);
 }
 .light .stage {
-  border-color: #9eaee8;
+  border-color: #93b5a8;
   background:
-    radial-gradient(var(--dot) 0.85px, transparent 1px) center/18px 18px,
-    linear-gradient(125deg, #d5eafa, #e8edff 52%, #e6ddfa);
+    radial-gradient(var(--dot) 0.8px, transparent 1px) center/18px 18px,
+    #f1f7f3;
 }
 .light .stage:has(.preview) {
   background-color: var(--pane);
@@ -884,106 +873,74 @@ article input {
 }
 .light .stage:has(.drop:hover),
 .light.drag .stage {
-  border-color: var(--lime);
-  box-shadow: 0 0 0 4px #4644df12;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px #00645312;
 }
 .light .stack {
-  filter: drop-shadow(0 12px 12px #373ac724);
+  filter: drop-shadow(0 12px 12px #12372c20);
 }
-.light .stack #top stop:first-child {
-  stop-color: #6c83ff;
+.light #top stop:first-child {
+  stop-color: #32b29b;
 }
-.light .stack #top stop:last-child {
-  stop-color: #4731dc;
+.light #top stop:last-child {
+  stop-color: #006553;
 }
-.light .stack #edge stop {
-  stop-color: #282da6;
+.light #edge stop {
+  stop-color: #064f47;
 }
-.light .stack #edge stop:nth-child(2) {
-  stop-color: #5864ed;
+.light #edge stop:nth-child(2) {
+  stop-color: #0a8870;
 }
-.light .stack #glass stop:first-child {
-  stop-color: #effcff;
+.light #glass stop:first-child {
+  stop-color: #eafff6;
 }
-.light .stack #glass stop:last-child {
-  stop-color: #87c9ff;
+.light #glass stop:last-child {
+  stop-color: #8ad5bc;
 }
 .light .stack > g:first-of-type {
-  stroke: #727adb;
+  stroke: #628e80;
 }
 .light .stack > g:not(:first-of-type) > path:first-child {
-  stroke: #888af7;
+  stroke: #408d79;
 }
 .light .stack > g:not(:first-of-type) > path:nth-child(2) {
-  stroke: #c6d9ff;
+  stroke: #b0e2ce;
 }
 .light .stack > g:nth-of-type(2) > path:first-child {
-  fill: #1186ac;
-  stroke: #2484b7;
+  fill: #405b53;
+  stroke: #3e645a;
 }
 .light .stack > g:nth-of-type(2) > path:nth-child(2) {
-  fill: #64e4da;
-  stroke: #32c6d5;
+  fill: #678e81;
+  stroke: #618b7c;
 }
 .light .stack > g:nth-of-type(3) > path:first-child {
-  fill: #6a81ed;
+  fill: #5baa94;
 }
 .light .stack svg,
 .light .stack path:nth-child(3) {
-  stroke: #fff;
+  stroke: white;
 }
 .light .outline,
 .light .queue,
 .light .stage {
-  box-shadow: 0 3px 9px #22377908;
+  box-shadow: 0 2px 6px #142b2007;
 }
 .light .outline {
   background: var(--pane);
 }
 .light .outline svg,
-.light h3 svg {
-  color: var(--lime);
-}
-.light nav button:not(.current) {
-  color: #41506d;
+.light h3 svg,
+.light .types svg,
+.light footer span:first-child {
+  color: var(--accent);
 }
 .light nav button.current {
   font-weight: 650;
 }
-.light nav button[title="Convert"] svg,
-.light .types span:first-child svg {
-  color: #3364dd;
-}
-.light nav button[title="Compress"] svg,
-.light footer span:first-child,
-.light .good {
-  color: #057663;
-}
-.light nav button[title="Expand"] svg {
-  color: #b55712;
-}
-.light nav button[title="Media Lab"] svg,
-.light .types span:nth-child(3) svg {
-  color: #8644ca;
-}
-.light nav button[title="File Doctor"] svg,
-.light .types span:last-child svg {
-  color: #007d96;
-}
-.light nav button[title="Portal Mode"] svg,
-.light .types span:nth-child(2) svg {
-  color: #cc4059;
-}
-.light footer i {
-  background: #0ca78c;
-}
-.light .pipeline span {
-  background: #ebeeff;
-  color: #3743b2;
-}
 .light .pipeline span:last-child {
-  background: #def8ef;
-  color: #086454;
+  background: var(--shade);
+  color: var(--accent);
 }
 .light .toggle.on i {
   background: white;
@@ -995,12 +952,12 @@ article input {
   color: #a74914;
 }
 .light input::placeholder {
-  color: #687491;
+  color: #64746e;
 }
 .light input[type="range"]::-webkit-slider-thumb {
   box-shadow:
     0 0 0 2px white,
-    0 2px 6px #20217850;
+    0 2px 6px #12372c40;
 }
 :focus-visible {
   outline: 2px solid var(--accent);
