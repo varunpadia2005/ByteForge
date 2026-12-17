@@ -1,3 +1,7 @@
+import { lazy, Suspense } from "react";
+const Studio = lazy(() =>
+  import("./Studio").then((m) => ({ default: m.Studio })),
+);
 import { Links } from "./Links";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -62,7 +66,7 @@ type Result = {
   pass: boolean;
   info: string;
 };
-type Row = Source & { result?: Result; error?: string };
+type Row = Source & { originalFile?: File; result?: Result; error?: string };
 const nav = [
   ["Workspace", Layers],
   ["Convert", ArrowRightLeft],
@@ -163,6 +167,36 @@ function App() {
     setRows(reset(rows));
     say("");
   }
+  async function replaceActive(blob?: Blob) {
+    if (!active) return;
+    const originalFile = active.originalFile || active.file;
+    const file = blob
+      ? new File(
+          [blob],
+          originalFile.name.replace(/\.[^.]+$/, "") +
+            "-edited." +
+            (pdf ? "pdf" : "png"),
+          { type: blob.type },
+        )
+      : originalFile;
+    const edited = await inspect(file);
+    if (edited.issue) {
+      URL.revokeObjectURL(edited.url);
+      note(edited.issue);
+      return;
+    }
+    URL.revokeObjectURL(active.url);
+    reset([active]);
+    setRows(
+      rows.map((item, i) =>
+        i === index
+          ? { ...edited, originalFile: blob ? originalFile : undefined }
+          : item,
+      ),
+    );
+    show("");
+    note(blob ? "Edits applied. Transform to export." : "Original restored");
+  }
   function navigate(name: string) {
     setTool(name);
     if (name === "Compress")
@@ -203,7 +237,7 @@ function App() {
     }
   }
   async function add(files: File[]) {
-    if (!files.length || busy) return;
+    if (!files.length || busy || modal === "Image Studio") return;
     work("Inspecting…");
     try {
       const list: Row[] = [];
@@ -219,7 +253,10 @@ function App() {
   }
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") show("");
+      if (modal) {
+        if (e.key === "Escape") show("");
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         if (e.key === "k") {
           e.preventDefault();
@@ -237,9 +274,10 @@ function App() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [modal]);
   useEffect(() => {
     if (
+      modal ||
       !live ||
       !active ||
       active.issue ||
@@ -254,7 +292,7 @@ function App() {
       return;
     const timer = setTimeout(() => void run(), 750);
     return () => clearTimeout(timer);
-  }, [live, active?.url, o, tool, rows.length, busy]);
+  }, [live, active?.url, o, tool, rows.length, busy, modal]);
   async function run() {
     toggleOriginal(false);
     const list: Row[] = reset(rows);
@@ -528,6 +566,24 @@ function App() {
             <>
               <div className="line">
                 <b>{active.file.name}</b>
+                {!active.issue && active.kind === "image" && (
+                  <button
+                    disabled={!!busy}
+                    className="outline"
+                    onClick={() => show("Image Studio")}
+                  >
+                    Edit image
+                  </button>
+                )}
+                {active.originalFile && (
+                  <button
+                    disabled={!!busy}
+                    title="Restore original"
+                    onClick={() => replaceActive()}
+                  >
+                    <RotateCcw />
+                  </button>
+                )}
                 <code>{bytes(active.file.size)}</code>
               </div>
               <div className="preview" key={active.url}>
@@ -1136,14 +1192,21 @@ function App() {
       </footer>
       {modal && (
         <div className="overlay" onClick={() => show("")}>
-          <article onClick={(e) => e.stopPropagation()}>
+          <article
+            className={modal === "Image Studio" ? "editor" : ""}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="line">
               <h3>{modal}</h3>
               <button onClick={() => show("")}>
                 <X />
               </button>
             </div>
-            {modal === "Processing log" ? (
+            {modal === "Image Studio" && active ? (
+              <Suspense fallback="Loading editor…">
+                <Studio file={active.file} apply={replaceActive} />
+              </Suspense>
+            ) : modal === "Processing log" ? (
               logs.map((l, i) => <p key={i}>{l}</p>)
             ) : modal === "Settings" ? (
               <>

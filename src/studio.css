@@ -1,0 +1,78 @@
+article.editor {
+  width: min(1060px, 96vw);
+  max-height: 96dvh;
+  padding: 18px;
+  gap: 12px;
+}
+.studio {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.editbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.editbar input,
+.editbar select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+}
+.editbar input[type="text"] {
+  border: 1px solid var(--border);
+  padding: 9px;
+  border-radius: 6px;
+}
+.editbar input[type="range"] {
+  width: 100%;
+  background: var(--border);
+}
+.editbar label {
+  min-width: 100px;
+}
+.artboard {
+  height: 48dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    repeating-conic-gradient(#fff1 0 25%, transparent 0 50%) 0/24px 24px,
+    #23332f;
+  border-radius: 9px;
+}
+.surface {
+  position: relative;
+  line-height: 0;
+}
+.surface canvas {
+  display: block;
+  max-width: min(88vw, 980px);
+  max-height: 47dvh;
+  touch-action: none;
+  cursor: crosshair;
+}
+.surface svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  article.editor {
+    padding: 10px;
+  }
+  .editbar button {
+    font-size: 12px;
+    padding: 7px;
+  }
+  .artboard {
+    height: 37dvh;
+  }
+  .surface canvas {
+    max-height: 36dvh;
+  }
+}

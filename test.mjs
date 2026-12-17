@@ -85,6 +85,32 @@ try {
   const input = page.locator("input[type=file]");
   await input.setInputFiles(png);
   await page.waitForSelector(".preview");
+  await click("Edit image");
+  const canvas = page.locator(".surface canvas");
+  await page.waitForFunction(
+    () => document.querySelector(".surface canvas")?.width === 800,
+  );
+  const bounds = await canvas.boundingBox();
+  await page.mouse.move(bounds.x + 5, bounds.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await page.mouse.up();
+  assert(await canvas.evaluate((c) => c.width < 420));
+  await page.getByTitle("Undo", { exact: true }).click();
+  assert.equal(await canvas.evaluate((c) => c.width), 800);
+  await page.getByTitle("Redo", { exact: true }).click();
+  await click("Text");
+  await canvas.click();
+  await click("Use edited image");
+  await page.waitForSelector('[title="Restore original"]');
+  await page.getByTitle("Restore original").click();
+  await page.waitForSelector('[title="Restore original"]', {
+    state: "detached",
+  });
+  console.log("Studio crop, undo/redo and restore passed");
   const cmd = page.locator(".cmd input");
   async function transform(command) {
     await cmd.fill(command);
