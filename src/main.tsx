@@ -1,3 +1,4 @@
+import { useSession } from "./session";
 import Workflows, { outputName } from "./Workflows";
 const PdfStudio = lazy(() => import("./PdfStudio"));
 import { lazy, Suspense } from "react";
@@ -116,6 +117,12 @@ function App() {
     );
     return () => clearInterval(id);
   }, [busy]);
+  const session = useSession(rows, o, index, tool, (items, draft) => {
+    setRows(items);
+    set({ ...defaults, ...draft.settings });
+    select(Math.min(draft.index, Math.max(0, items.length - 1)));
+    setTool(draft.tool);
+  });
   const input = useRef<HTMLInputElement>(null),
     bar = useRef<HTMLInputElement>(null);
   const active = rows[index],
@@ -417,6 +424,12 @@ function App() {
     return () => window.removeEventListener("paste", paste);
   });
   const upload = () => input.current?.click();
+  if (session.loading)
+    return (
+      <div className={light ? "app light" : "app"}>
+        <header>Restoring local workspace…</header>
+      </div>
+    );
   return (
     <div
       className={
@@ -1195,7 +1208,7 @@ function App() {
       </aside>
       <footer>
         <span>
-          <i /> Local processing
+          <i /> {session.enabled ? session.status : "Local processing"}
         </span>
         <span>
           <ShieldCheck />
@@ -1232,6 +1245,25 @@ function App() {
               logs.map((l, i) => <p key={i}>{l}</p>)
             ) : modal === "Settings" ? (
               <>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={session.enabled}
+                    onChange={(e) => session.toggle(e.target.checked)}
+                  />{" "}
+                  Remember this session
+                </label>
+                <p>
+                  Save queued files, originals, applied edits and settings in
+                  this browser. Open editor drafts and exports are excluded.
+                  Turn off to delete the saved copy. Avoid on shared devices.
+                </p>
+                {session.status && <p role="status">{session.status}</p>}
+                {!session.enabled && session.status.includes("failed") && (
+                  <button onClick={() => session.toggle(false)}>
+                    Delete stored session
+                  </button>
+                )}
                 <button
                   onClick={() => {
                     theme(!light);

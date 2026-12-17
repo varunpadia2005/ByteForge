@@ -149,6 +149,21 @@ try {
     state: "detached",
   });
   console.log("Studio crop, undo/redo and restore passed");
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Remember this session").check();
+  await page.getByRole("status").filter({ hasText: "Saved locally" }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Edit image" }).waitFor();
+  assert.match(await page.locator(".entry").innerText(), /sample.png/);
+  await page.getByTitle("Settings").click();
+  await page.getByLabel("Remember this session").uncheck();
+  await page.getByText("Saved session deleted").waitFor();
+  await page.reload();
+  await page.waitForSelector(".drop");
+  assert.equal(await page.locator(".entry").count(), 0);
+  await input.setInputFiles(png);
+  await page.waitForSelector(".preview");
+  console.log("Session restore and deletion passed");
   await click("Workflows");
   await click("Web pack · 100 KB");
   await page.getByLabel("Workflow name").fill("Social");
