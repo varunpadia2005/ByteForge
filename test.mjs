@@ -27,6 +27,18 @@ try {
   await page.waitForSelector(".drop");
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: "dist/desktop.png" });
+  assert(await page.locator(".app.light").count());
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.reload();
+  await page.waitForSelector(".app:not(.light)");
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: "dist/dark.png" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await page.reload();
+  await page.waitForSelector(".app.light");
+  await page.evaluate(() => document.fonts.ready);
+  console.log("Light default and theme persistence passed");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "dist/mobile.png", fullPage: true });
   assert(await page.evaluate(() => document.body.scrollWidth <= 390));

@@ -94,7 +94,7 @@ function App() {
     [drag, hover] = useState(false),
     [modal, show] = useState(""),
     [logs, log] = useState<string[]>(["Workspace initialized"]),
-    [light, theme] = useState(localStorage.theme === "light"),
+    [light, theme] = useState(localStorage.theme !== "dark"),
     [small, collapse] = useState(false),
     [msg, say] = useState(""),
     [saved, save] = useState<Options | undefined>(() =>
@@ -406,7 +406,7 @@ function App() {
       />
       <header>
         <strong>
-          <img src="/mark.svg" />
+          <img alt="" src={light ? "/mark-light.svg" : "/mark.svg"} />
           BYTEFORGE<span>.</span>
         </strong>
         <form
@@ -436,13 +436,16 @@ function App() {
         </form>
         <div className="row">
           <button
-            title="Change theme"
+            className="themeSwitch"
+            title={light ? "Switch to dark mode" : "Switch to light mode"}
+            aria-label={light ? "Switch to dark mode" : "Switch to light mode"}
             onClick={() => {
               localStorage.theme = light ? "dark" : "light";
               theme(!light);
             }}
           >
             {light ? <Moon /> : <Sun />}
+            <span>{light ? "Dark mode" : "Light mode"}</span>
           </button>
           <button title="Settings" onClick={() => show("Settings")}>
             <Settings2 />
@@ -1150,7 +1153,7 @@ function App() {
                     localStorage.theme = light ? "dark" : "light";
                   }}
                 >
-                  <Sun />
+                  {light ? <Moon /> : <Sun />}
                   Switch to {light ? "dark" : "light"} theme
                 </button>
                 <button onClick={() => show("Workflows")}>
