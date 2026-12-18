@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "api/video.py": {
+      "maxDuration": 240,
+      "excludeFiles": "{node_modules,public,dist,src,local}/**"
+    }
+  }
+}

@@ -3,6 +3,6 @@ execFileSync(
   process.platform === "win32"
     ? ".venv/Scripts/python.exe"
     : ".venv/bin/python",
-  ["-m", "pip", "install", "-r", "requirements.txt"],
+  ["-m", "pip", "install", "-r", "requirements.txt", "yt-dlp[default]"],
   { stdio: "inherit" },
 );

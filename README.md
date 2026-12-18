@@ -1,6 +1,6 @@
 # ByteForge
 
-[Open the live workstation](https://byteforge-five-liard.vercel.app). The optional video-link helper runs only in the local version.
+[Open the live workstation](https://byteforge-five-liard.vercel.app). YouTube links use a hosted function. Additional video providers are available locally.
 
 A browser-based workstation for images, PDFs and short media clips. Local file transforms run in your browser. The optional video-link helper runs on your computer. No ByteForge account or API keys required.
 
@@ -16,6 +16,12 @@ npm run dev
 Open the local URL printed by Vite. On a fresh checkout, the optional **Video & links** helper also needs Python 3.11+ on PATH and a one-time `npm run setup:links`. This installs isolated Python dependencies in .venv. Node 24, yt-dlp and FFmpeg run locally. Use the HTTP localhost URL printed by Vite.
 
 ## Video & links
+
+On Vercel, choose **Video & links → Video link**, paste a public YouTube URL, confirm permission and choose **Get video + audio**. The browser sends the video ID, resolution ceiling and confirmation to the Python function. It selects the highest available resolution within the ceiling, merges the original streams when necessary and checks both tracks with FFmpeg. The container can be MKV, WebM or MP4. Hosted downloads are limited to 30 minutes and 128 MiB, subject to execution time and provider availability. The function uses a temporary directory per request. **Save again** uses the browser copy while the dialog is open.
+
+YouTube sometimes requires bot verification from cloud servers even for public videos. The app reports this and cannot complete those requests. For your own uploads, use YouTube Studio. No account credentials or browser cookies are accepted. The production build includes Vercel Web Analytics through the React adapter.
+
+To verify a deployment, set `BYTEFORGE_URL` to its HTTPS origin and run `node local/test-live.mjs --single` after a build with Edge and FFmpeg installed. The test checks a public test clip, its 1080p frames, non-silent audio and a repeat download.
 
 With permission from the rights holder and platform, paste a supported HTTPS video page, choose Best available or a resolution ceiling, and choose Download or Open in ByteForge. The helper requests separate video and audio or a combined source, merges without re-encoding and checks both streams. YouTube, Vimeo and other listed hosts depend on site availability. Login-only, restricted and protected streams are unsupported. For your own YouTube uploads, Studio remains available. Direct file uses the browser and requires cross-origin access.
 
