@@ -33,7 +33,11 @@ run(
   "dist/second.mp4",
 );
 run("-f", "lavfi", "-i", "sine=frequency=990:duration=4", "dist/song.wav");
-const server = await preview({ preview: { host: "127.0.0.1", port: 4195 } });
+const server = process.argv.includes("--production")
+  ? null
+  : await preview({ preview: { host: "127.0.0.1", port: 4195 } });
+const site =
+  server?.resolvedUrls.local[0] ?? "https://byteforge-five-liard.vercel.app";
 let browser;
 try {
   browser = await chromium.launch({
@@ -49,7 +53,7 @@ try {
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   const open = async (path) => {
-    await page.goto(server.resolvedUrls.local[0]);
+    await page.goto(site);
     await page.locator("input[type=file]").first().setInputFiles(path);
   };
   async function get(name) {
@@ -175,7 +179,7 @@ try {
       "Audio passed: trim, merge, fades, gain, gate and normalization",
     );
   }
-  await page.goto(server.resolvedUrls.local[0]);
+  await page.goto(site);
   await page.evaluate(() => {
     const devices = navigator.mediaDevices;
     let denied = true;
@@ -373,5 +377,5 @@ try {
   );
 } finally {
   await browser?.close();
-  await server.close();
+  await server?.close();
 }

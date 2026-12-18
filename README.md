@@ -1,5 +1,7 @@
 # ByteForge
 
+[Open the live workstation](https://byteforge-five-liard.vercel.app). The optional video-link helper runs only in the local version.
+
 A browser-based workstation for images, PDFs and short media clips. Local file transforms run in your browser. The optional video-link helper runs on your computer. No ByteForge account or API keys required.
 
 ## Run locally
@@ -76,6 +78,14 @@ Build output, installed packages and local secrets are excluded from Git. Depend
 Choose Edit image → Portrait AI → Remove background. Choose transparent or a solid replacement and export PNG for transparency. Designed for people, with approximate edges around hair and fine details. Processing uses the locally bundled [Google MediaPipe Selfie Segmenter model](https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite) and the MediaPipe Tasks Vision runtime. See the [model documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/image_segmenter) and [MediaPipe license](https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE). Set PORTRAIT_FIXTURE to a local portrait for the optional foreground coverage test.
 
 ## Record and edit
+
+To save a screen recording with voice as MP4, select **Record → Screen → Include microphone**, share the desired surface, allow microphone access, then choose **Stop recording → Edit recording → Render timeline → Download MP4**. The direct recording download preserves WebM.
+
+### Verification
+
+On Windows with Edge and local FFmpeg installed, start the development server at localhost port 5173. Run `node local/test-hardware.mjs --record-mic` only when ready to capture about five seconds of real microphone audio and a dedicated browser tab. The test checks motion and audio before and after trimming and captioning, and closes the temporary browser context. Run `node local/test-editors.mjs --production` after a local build to check the public deployment with generated files and simulated devices.
+
+### Editor controls
 
 - Choose **Record** on localhost or HTTPS in Chrome or Edge. Pick a screen, webcam or microphone, then grant browser access. Shared audio depends on the selected source and browser. Pause, resume and stop to preview the result. Choose **Edit recording** to continue.
 - Choose **Edit video** on a playable video. Split at the playhead, reorder or trim clips, add a caption per segment and mix music. Render to review the full timeline before saving an MP4. The first clip sets the frame size. Use short clips since browser encoding uses local memory.
