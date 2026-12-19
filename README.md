@@ -1,8 +1,24 @@
 # ByteForge
 
-[Open the live workstation](https://byteforge-five-liard.vercel.app). YouTube links use a hosted function. Additional video providers are available locally.
+**[Launch ByteForge on Vercel](https://byteforge-five-liard.vercel.app/)** · [Download the 25-second demo (MP4, 1.3 MB)](https://github.com/varunpadia2005/ByteForge/raw/refs/heads/main/docs/media/byteforge-demo.mp4) · [Screenshots](#screenshots)
 
-A browser-based workstation for images, PDFs and short media clips. Local file transforms run in your browser. The optional video-link helper runs on your computer. No ByteForge account or API keys required.
+Convert and compress files, edit images and PDFs, record your screen, or turn a video into a vertical short. Local files are processed in your browser. YouTube links use a hosted function. Additional video providers are available locally.
+
+## Quick demo
+
+Watch a landscape video become a captioned vertical MP4, from picking a five-second moment to drafting a post. The recording skips most of the render wait.
+
+[![ByteForge walkthrough showing clip selection, vertical framing, captions, MP4 export and title suggestions](docs/media/preview.gif)](docs/media/byteforge-demo.mp4)
+
+## Screenshots
+
+Select an image to see it at full size.
+
+| Workspace in light mode | Comparing suggested moments |
+| --- | --- |
+| [![File queue, upload area and output settings](docs/media/workspace.png)](docs/media/workspace.png) | [![Five-second cuts with timestamped thumbnails in dark mode](docs/media/moments.png)](docs/media/moments.png) |
+| **Vertical timeline** | **Post details** |
+| [![Portrait preview with caption and trim controls](docs/media/timeline.png)](docs/media/timeline.png) | [![Editable title ideas, description, hashtags and pinned comment](docs/media/post-details.png)](docs/media/post-details.png) |
 
 ## Run locally
 

@@ -2,6 +2,7 @@
 .env*
 *.log
 dist
+docs/media
 node_modules
 .git
 __pycache__
