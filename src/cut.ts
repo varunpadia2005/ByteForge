@@ -66,7 +66,7 @@ async function captionPNG(text: string, w: number, h: number) {
   );
   return new Uint8Array(await blob.arrayBuffer());
 }
-export type Frame = "original" | "portrait" | "square" | "fit";
+export type Frame = "original" | "portrait" | "square" | "fit" | "landscape";
 export async function movie(
   clips: Clip[],
   music: Source | undefined,
@@ -88,11 +88,13 @@ export async function movie(
       w =
         frame === "original"
           ? Math.max(2, Math.round(first.width / 2) * 2)
-          : 720,
+          : frame === "landscape"
+            ? 1280
+            : 720,
       h =
         frame === "original"
           ? Math.max(2, Math.round(first.height / 2) * 2)
-          : frame === "square"
+          : frame === "square" || frame === "landscape"
             ? 720
             : 1280;
     const crop = frame === "portrait" || frame === "square";

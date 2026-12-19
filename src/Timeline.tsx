@@ -16,6 +16,7 @@ import Publish from "./Publish";
 export type EditorProps = {
   src: Source;
   selection?: Clip;
+  initialFrame?: Frame;
   save: (f: File) => void;
   download: (f: File, name: string) => void;
 };
@@ -38,9 +39,9 @@ function Sequence({
   first,
   download,
   save,
-  selection,
+  initialFrame,
 }: EditorProps & { first: Clip }) {
-  const [frame, format] = useState<Frame>(selection ? "portrait" : "original");
+  const [frame, format] = useState<Frame>(initialFrame ?? "original");
   const hist = useHistory([first]),
     clips = hist.value;
   const [index, select] = useState(0),
@@ -211,6 +212,7 @@ function Sequence({
               onChange={(e) => format(e.target.value as Frame)}
             >
               <option value="original">Original frame</option>
+              <option value="landscape">16:9 · Landscape fit</option>
               <option value="portrait">9:16 · Centre crop</option>
               <option value="fit">9:16 · Fit full video</option>
               <option value="square">1:1 · Square crop</option>

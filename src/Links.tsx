@@ -29,6 +29,14 @@ function youtubeId(u: URL) {
         : null;
   return id && /^[\w-]{11}$/.test(id) ? id : null;
 }
+function saveOriginal(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
 export function Links({
   add,
   close,
@@ -180,21 +188,17 @@ export function Links({
               filename = ready.name;
               if (ready.media) remember(ready.media);
               if (fields.get("action") === "download") {
-                const a = document.createElement("a");
-                a.href = ready.url;
-                a.download = ready.name;
-                document.body.append(a);
-                a.click();
-                a.remove();
+                saveOriginal(ready.url, ready.name);
                 set("Ready · Check browser downloads");
                 return;
               }
               set("Opening in ByteForge…");
               if (ready.media) {
                 const dest = fields.get("action");
-                if (dest === "shorts" || dest === "edit")
+                if (dest === "shorts" || dest === "edit") {
+                  saveOriginal(ready.url, ready.name);
                   await open(ready.media, dest);
-                else {
+                } else {
                   await add([ready.media]);
                   close();
                 }
@@ -216,6 +220,10 @@ export function Links({
               type: mediaType(blob, name),
             });
             if (action === "shorts" || action === "edit") {
+              const url = URL.createObjectURL(file);
+              saveOriginal(url, name);
+              setTimeout(() => URL.revokeObjectURL(url), 60000);
+              remember(file);
               await open(file, action);
               return;
             }
@@ -300,8 +308,8 @@ export function Links({
             defaultValue={purpose}
           >
             <option value="download">Download original streams</option>
-            <option value="shorts">Make shorts</option>
-            <option value="edit">Edit video</option>
+            <option value="shorts">Download then make a clip</option>
+            <option value="edit">Download then edit full video</option>
             <option value="import">Open in ByteForge</option>
           </select>
         </label>

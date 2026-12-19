@@ -69,9 +69,10 @@ try {
   await page.waitForFunction(
     () => document.querySelector("article video").currentTime > 105.1,
   );
-  await click("Edit this short");
+  await click("Landscape 16:9");
+  await click("Edit this clip");
   assert.equal(await page.getByLabel("Start (s)").inputValue(), "105");
-  assert.equal(await page.getByLabel("Frame format").inputValue(), "portrait");
+  assert.equal(await page.getByLabel("Frame format").inputValue(), "landscape");
   await page.getByPlaceholder("Optional caption").fill("Sunset hike");
   await click("Render timeline");
   await page
@@ -96,11 +97,11 @@ try {
     "png",
     "-",
   );
-  assert.equal(frame.readUInt32BE(16), 720);
-  assert.equal(frame.readUInt32BE(20), 1280);
+  assert.equal(frame.readUInt32BE(16), 1280);
+  assert.equal(frame.readUInt32BE(20), 720);
   const audio = ff("-i", file, "-ac", "1", "-ar", "16000", "-f", "s16le", "-");
   assert(Math.abs(audio.length / 32000 - 2) < 0.12 && audio.some((x) => x));
-  console.log("Portrait MP4, trim and audio passed");
+  console.log("Landscape MP4, trim and audio passed");
   const title = page.getByLabel("Title", { exact: true });
   assert.equal(await title.inputValue(), "Sunset hike");
   assert.match(await page.getByLabel("Hashtags").inputValue(), /#Travel/);
@@ -147,15 +148,22 @@ try {
   await page
     .locator("article input[type=url]")
     .fill(process.env.SHORTS_URL || "https://files.example.test/demo.mp4");
-  await click("Get file");
+  const [original] = await Promise.all([
+    page.waitForEvent("download"),
+    click("Get file"),
+  ]);
+  assert(await original.path());
+  console.log("Original downloaded", original.suggestedFilename());
   await page
-    .getByText("Edit this short")
+    .getByText("Edit this clip")
     .waitFor({ timeout: 18000 })
     .catch(async () => {
       throw Error(await page.locator("article").innerText());
     });
   await page.locator(".moment img").first().waitFor({ timeout: 45000 });
-  await click("Edit this short");
+  assert(await page.getByText("Edit this clip", { exact: true }).isDisabled());
+  await click("Landscape 16:9");
+  await click("Edit this clip");
   await page.getByText("Render timeline").waitFor();
   await click("Change video");
   await click("Video editor");
@@ -166,7 +174,7 @@ try {
   await page.getByText("Edit video", { exact: true }).waitFor();
   await click("Videos");
   await click("Use selected video");
-  await page.getByText("Edit this short").waitFor();
+  await page.getByText("Edit this clip").waitFor();
   console.log(
     "Mobile, URL, full editor and queue passed",
     process.env.SHORTS_URL ? "live HTTPS" : "fixture",

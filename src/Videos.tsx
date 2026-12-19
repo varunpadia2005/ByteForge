@@ -11,7 +11,7 @@ import {
 import { inspect, type Source } from "./engine";
 import { Links } from "./Links";
 import Timeline, { type EditorProps } from "./Timeline";
-import { loadClip, type Clip } from "./cut";
+import { loadClip, type Clip, type Frame } from "./cut";
 import { scan, highlights, type Sample } from "./highlights";
 import "./studio.css";
 import "./videos.css";
@@ -158,7 +158,7 @@ export default function Videos({
               </h3>
               <p>
                 {mode === "shorts"
-                  ? "Choose the length, compare suggested cuts and frame your favourite for a vertical MP4."
+                  ? "Compare moments and frame your clip for landscape, portrait or the original aspect ratio."
                   : "Trim, split and combine clips. Add captions or a soundtrack before export."}
               </p>
             </div>
@@ -248,6 +248,7 @@ function Shorts({
   const [error, fail] = useState("");
   const [manual, from] = useState<number>();
   const [editing, edit] = useState(false);
+  const [frame, chooseFrame] = useState<Frame>();
   const player = useRef<HTMLVideoElement>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -295,6 +296,7 @@ function Shorts({
         <Timeline
           src={clip.source}
           selection={{ ...clip, start, end }}
+          initialFrame={frame}
           save={save}
           download={download}
         />
@@ -303,7 +305,7 @@ function Shorts({
   return (
     <div className="momentGrid">
       <div className="momentPreview">
-        <div className="monitor">
+        <div className="monitor" data-frame={frame ?? "original"}>
           <video
             ref={player}
             controls
@@ -381,9 +383,31 @@ function Shorts({
             onChange={(e) => from(+e.target.value)}
           />
         </label>
-        <button className="primary" onClick={() => edit(true)}>
+        <b>How should your clip look?</b>
+        <div className="videoModes">
+          {(
+            [
+              ["landscape", "Landscape 16:9"],
+              ["portrait", "Portrait 9:16"],
+              ["original", "Original"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              aria-pressed={frame === key}
+              onClick={() => chooseFrame(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          className="primary"
+          disabled={!frame}
+          onClick={() => edit(true)}
+        >
           <Scissors />
-          Edit this short
+          Edit this clip
         </button>
       </div>
       <div className="moments">

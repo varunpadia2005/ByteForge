@@ -193,7 +193,8 @@ try {
       (s) => document.querySelector("article video").currentTime > s + 0.2,
       start,
     );
-    await click("Edit this short");
+    await click("Portrait 9:16");
+    await click("Edit this clip");
     await page.getByLabel("End (s)").fill(String(start + 2.5));
     await page.getByPlaceholder("Optional caption").fill("ByteForge");
     await click("Render timeline");
