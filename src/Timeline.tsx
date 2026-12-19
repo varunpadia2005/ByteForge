@@ -8,30 +8,38 @@ import {
   Download,
 } from "lucide-react";
 import { inspect, bytes, type Source } from "./engine";
-import { loadClip, lengthOf, movie, type Clip } from "./cut";
+import { loadClip, lengthOf, movie, type Clip, type Frame } from "./cut";
 import { useHistory } from "./Studio";
 import "./timeline.css";
 
 export type EditorProps = {
   src: Source;
+  selection?: Clip;
   save: (f: File) => void;
   download: (f: File, name: string) => void;
 };
 export default function Timeline(props: EditorProps) {
-  const [clip, init] = useState<Clip>(),
+  const [clip, init] = useState<Clip | undefined>(props.selection),
     [error, fail] = useState("");
   useEffect(() => {
+    if (props.selection) return;
     loadClip(props.src)
       .then(init)
       .catch((e) => fail(String(e)));
-  }, [props.src]);
+  }, [props.src, props.selection]);
   return clip ? (
     <Sequence {...props} first={clip} />
   ) : (
     <p>{error || "Reading clip…"}</p>
   );
 }
-function Sequence({ first, download, save }: EditorProps & { first: Clip }) {
+function Sequence({
+  first,
+  download,
+  save,
+  selection,
+}: EditorProps & { first: Clip }) {
+  const [frame, format] = useState<Frame>(selection ? "portrait" : "original");
   const hist = useHistory([first]),
     clips = hist.value;
   const [index, select] = useState(0),
@@ -122,7 +130,7 @@ function Sequence({ first, download, save }: EditorProps & { first: Clip }) {
     player.current?.pause();
     work(true);
     try {
-      const file = await movie(clips, music, mix, ac.signal, note);
+      const file = await movie(clips, music, mix, ac.signal, note, frame);
       result({ file, url: URL.createObjectURL(file) });
       note("Ready · " + bytes(file.size));
     } catch (e) {
@@ -148,7 +156,7 @@ function Sequence({ first, download, save }: EditorProps & { first: Clip }) {
           </div>
         )}
       </div>
-      <div className="monitor">
+      <div className="monitor" data-frame={output ? "original" : frame}>
         <video
           key={output?.url || c.source.url}
           controls
@@ -196,6 +204,16 @@ function Sequence({ first, download, save }: EditorProps & { first: Clip }) {
             />
           </div>
           <div className="editbar">
+            <select
+              aria-label="Frame format"
+              value={frame}
+              onChange={(e) => format(e.target.value as Frame)}
+            >
+              <option value="original">Original frame</option>
+              <option value="portrait">9:16 · Centre crop</option>
+              <option value="fit">9:16 · Fit full video</option>
+              <option value="square">1:1 · Square crop</option>
+            </select>
             <code>{cursor.toFixed(2)} s</code>
             <button
               disabled={cursor - c.start < 0.05 || c.end - cursor < 0.05}
@@ -324,7 +342,7 @@ function Sequence({ first, download, save }: EditorProps & { first: Clip }) {
           )}
           <p>
             {valid
-              ? "Render to preview all clips with music and burned-in subtitles. The first clip sets the frame size."
+              ? "Render to preview all clips with music and burned-in subtitles."
               : "Each clip needs at least 0.05 seconds. Check start and end."}
           </p>
         </div>

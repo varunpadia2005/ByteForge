@@ -66,12 +66,14 @@ async function captionPNG(text: string, w: number, h: number) {
   );
   return new Uint8Array(await blob.arrayBuffer());
 }
+export type Frame = "original" | "portrait" | "square" | "fit";
 export async function movie(
   clips: Clip[],
   music: Source | undefined,
   mix: number,
   signal: AbortSignal,
   report: (s: string) => void,
+  frame: Frame = "original",
 ) {
   const ff = new FFmpeg();
   const stop = () => ff.terminate();
@@ -83,8 +85,20 @@ export async function movie(
       wasmURL: new URL(wasmURL, location.href).href,
     });
     const first = clips[0],
-      w = Math.max(2, Math.round(first.width / 2) * 2),
-      h = Math.max(2, Math.round(first.height / 2) * 2);
+      w =
+        frame === "original"
+          ? Math.max(2, Math.round(first.width / 2) * 2)
+          : 720,
+      h =
+        frame === "original"
+          ? Math.max(2, Math.round(first.height / 2) * 2)
+          : frame === "square"
+            ? 720
+            : 1280;
+    const crop = frame === "portrait" || frame === "square";
+    const resize = crop
+      ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`
+      : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
     const args: string[] = [],
       filters: string[] = [],
       links: string[] = [],
@@ -111,6 +125,8 @@ export async function movie(
       await ff.writeFile(name, new Uint8Array(await src.file.arrayBuffer()));
       sound = false;
       await ff.exec(["-i", name]);
+      if (clips.length === 1 && src === first.source)
+        args.push("-ss", String(first.start), "-t", String(lengthOf(first)));
       args.push("-i", name);
       const track = { id, sound };
       sources.set(src, track);
@@ -120,24 +136,20 @@ export async function movie(
       report("Preparing clip " + (i + 1) + " / " + clips.length);
       const { id, sound } = await input(c.source);
       const len = lengthOf(c);
+      const start = clips.length === 1 ? 0 : c.start;
+      const end = clips.length === 1 ? len : c.end;
       if (len < 0.05 || c.start < 0 || c.end > c.duration + 0.001)
         throw Error("Check trim points on clip " + (i + 1));
       filters.push(
         "[" +
           id +
           ":v]setpts=PTS-STARTPTS,trim=start=" +
-          c.start +
+          start +
           ":end=" +
-          c.end +
-          ",setpts=PTS-STARTPTS,scale=" +
-          w +
-          ":" +
-          h +
-          ":force_original_aspect_ratio=decrease,pad=" +
-          w +
-          ":" +
-          h +
-          ":(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p[v" +
+          end +
+          ",setpts=PTS-STARTPTS," +
+          resize +
+          ",setsar=1,fps=30,format=yuv420p[v" +
           i +
           "]",
       );
@@ -145,9 +157,9 @@ export async function movie(
         ? "[" +
           id +
           ":a]aresample=48000:async=1:first_pts=0,atrim=start=" +
-          c.start +
+          start +
           ":end=" +
-          c.end +
+          end +
           ",asetpts=N/SR/TB,aformat=channel_layouts=stereo,volume=" +
           c.volume / 100 +
           ",apad"

@@ -10,7 +10,7 @@ import { lazy, Suspense } from "react";
 const Studio = lazy(() =>
   import("./Studio").then((m) => ({ default: m.Studio })),
 );
-import { Links } from "./Links";
+const Videos = lazy(() => import("./Videos"));
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -81,6 +81,7 @@ const nav = [
   ["Convert", ArrowRightLeft],
   ["Compress", Minimize2],
   ["Expand", Maximize2],
+  ["Videos", Film],
   ["Media Lab", AudioLines],
   ["File Doctor", ScanLine],
   ["Portal Mode", ClipboardCheck],
@@ -541,7 +542,9 @@ function App() {
               title={name}
               disabled={!!busy}
               className={tool === name ? "current" : ""}
-              onClick={() => navigate(name)}
+              onClick={() =>
+                name === "Videos" ? show("Videos") : navigate(name)
+              }
             >
               <Icon />
               <span>{name}</span>
@@ -1312,14 +1315,16 @@ function App() {
               modal === "OCR Scanner" ||
               modal === "Workflows" ||
               modal === "Audio editor" ||
-              modal === "Video timeline"
+              modal === "Video timeline" ||
+              modal === "Videos" ||
+              modal === "Import link"
                 ? "editor"
                 : ""
             }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="line">
-              <h3>{modal}</h3>
+              <h3>{modal === "Import link" ? "Videos" : modal}</h3>
               <button
                 title="Close dialog"
                 disabled={recording}
@@ -1459,7 +1464,16 @@ function App() {
                 Try “JPG 600x600 between 20 and 50 KB”
               </p>
             ) : (
-              <Links add={add} close={() => show("")} />
+              <Suspense fallback="Opening videos…">
+                <Videos
+                  initial={modal === "Videos" ? "shorts" : "download"}
+                  rows={rows}
+                  active={active}
+                  add={add}
+                  close={() => show("")}
+                  download={download}
+                />
+              </Suspense>
             )}
           </article>
         </div>

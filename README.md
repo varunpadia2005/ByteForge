@@ -17,6 +17,12 @@ Open the local URL printed by Vite. On a fresh checkout, the optional **Video & 
 
 ## Video & links
 
+Open **Videos → Make shorts** to select a queued video, upload a file, paste a video page URL or use a direct HTTPS video URL that permits browser access. The same link restrictions apply as for downloads. Choose a duration under a minute, from 1 to 2½ minutes, or from 2½ to 4 minutes. Longer options require enough source footage.
+
+The picker samples up to 160 frames locally. **Trend potential** weights changes in the opening fifth more heavily than average movement. This is a visual heuristic with no audience data or prediction of views. Compare the moments by time, motion or opening activity, or set the start manually. Choose **Edit this short** to adjust the timeline and export. Vertical exports use 720 × 1280, with centre crop or full-frame padding. Square exports use 720 × 720. Choose the original frame to retain source dimensions.
+
+Run `node local/test-shorts.mjs` after building with the editor test prerequisites. Set `SHORTS_URL` to a direct HTTPS video URL to replace the local URL fixture.
+
 On Vercel, choose **Video & links → Video link**, paste a public YouTube URL, confirm permission and choose **Get video + audio**. The browser sends the video ID, resolution ceiling and confirmation to the Python function. It selects the highest available resolution within the ceiling, merges the original streams when necessary and checks both tracks with FFmpeg. The container can be MKV, WebM or MP4. Hosted downloads are limited to 30 minutes and 128 MiB, subject to execution time and provider availability. The function uses a temporary directory per request. **Save again** uses the browser copy while the dialog is open.
 
 YouTube sometimes requires bot verification from cloud servers even for public videos. The app reports this and cannot complete those requests. For your own uploads, use YouTube Studio. No account credentials or browser cookies are accepted. The production build includes Vercel Web Analytics through the React adapter.

@@ -1,0 +1,108 @@
+.videoSpace,
+.vidLink,
+.vidUpload,
+.momentPreview,
+.moments {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.videoModes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 5px;
+  background: var(--box);
+  border-radius: 12px;
+}
+.videoModes button {
+  justify-content: center;
+  padding: 12px 4px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.videoSpace button[aria-pressed="true"] {
+  background: var(--shade);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.vidSources,
+.momentGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.vidDownload {
+  width: min(100%, 540px);
+  margin: auto;
+}
+.vidUpload {
+  background: linear-gradient(140deg, var(--shade), var(--box));
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: 24px;
+  gap: 18px;
+}
+.vidUpload .pick {
+  background: var(--pane);
+  color: var(--accent);
+  min-height: 106px;
+  border: 1px dashed var(--accent);
+  border-radius: 12px;
+  justify-content: center;
+  cursor: pointer;
+}
+.videoSpace select {
+  max-width: 100%;
+}
+.videoSpace p,
+.videoSpace .moment small {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.momentPreview input[type="range"] {
+  margin: 4px 0;
+}
+.moments {
+  max-height: 68dvh;
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+}
+.moment {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px;
+  gap: 14px;
+}
+.moment span {
+  display: grid;
+  gap: 5px;
+}
+.moment code {
+  margin-left: auto;
+}
+.moment img {
+  width: 28%;
+  border-radius: 7px;
+  background: black;
+}
+@media (max-width: 720px) {
+  .vidSources,
+  .momentGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .videoModes button {
+    font-size: 12px;
+    flex-direction: column;
+  }
+  .vidUpload {
+    padding: 15px;
+    gap: 12px;
+  }
+  .moments {
+    max-height: none;
+  }
+}

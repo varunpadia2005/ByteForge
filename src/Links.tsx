@@ -19,9 +19,13 @@ function youtubeId(u: URL) {
 export function Links({
   add,
   close,
+  purpose,
+  open,
 }: {
   add: (files: File[]) => Promise<void>;
   close: () => void;
+  purpose: "shorts" | "edit" | "download";
+  open: (file: File, mode: "shorts" | "edit") => Promise<void>;
 }) {
   const [direct, mode] = useState(false),
     [status, set] = useState(""),
@@ -172,7 +176,12 @@ export function Links({
                   u.pathname.split("/").pop() ||
                   "remote",
               ).replace(/[\\/:*?"<>|]/g, "_");
-            if (fields.get("action") === "download") {
+            const action = fields.get("action");
+            if (action === "shorts" || action === "edit") {
+              await open(new File([blob], name, { type: blob.type }), action);
+              return;
+            }
+            if (action === "download") {
               const a = document.createElement("a");
               a.href = URL.createObjectURL(blob);
               a.download = name;
@@ -236,9 +245,11 @@ export function Links({
             key={String(direct)}
             disabled={!!job}
             name="action"
-            defaultValue={direct ? "import" : "download"}
+            defaultValue={purpose}
           >
             <option value="download">Download original streams</option>
+            <option value="shorts">Make shorts</option>
+            <option value="edit">Edit video</option>
             <option value="import">Open in ByteForge</option>
           </select>
         </label>
