@@ -1,5 +1,6 @@
 """A single public YouTube video per request. No cookies or arbitrary upstream URLs."""
 import base64
+import gzip
 import json
 import re
 import shutil
@@ -10,11 +11,18 @@ import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
-import imageio_ffmpeg
 import yt_dlp
 
 LIMIT = 128 * 1024 * 1024
 slots = threading.BoundedSemaphore(2)
+
+
+def tool(folder, name):
+    binary = folder / name
+    with gzip.open(Path(__file__).with_name(name + ".gz"), "rb") as src, binary.open("wb") as dst:
+        shutil.copyfileobj(src, dst)
+    binary.chmod(0o700)
+    return binary
 
 
 class handler(BaseHTTPRequestHandler):
@@ -47,17 +55,22 @@ class handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/x-ndjson")
             self.send_header("Cache-Control", "private, no-store")
             self.end_headers()
-            self.emit(stage="Checking YouTube formats")
             with tempfile.TemporaryDirectory() as temp:
                 self.download(Path(temp), video, height)
         except (BrokenPipeError, ConnectionResetError):
             pass
         except Exception as exc:
             message = str(exc).lower()
-            if "limit" in message:
-                reason = "This video exceeds the hosted size or time limit."
-            elif any(k in message for k in ("bot", "sign in", "403", "429", "confirm")):
-                reason = "YouTube blocked the cloud request. For your uploads, use YouTube Studio."
+            if "sign in" in message or "not a bot" in message:
+                reason = "YouTube blocked the cloud request with a sign-in check. For your own video, download it in YouTube Studio and open it in Make shorts."
+            elif "429" in message or "rate limit" in message:
+                reason = "YouTube is limiting requests. Please try later."
+            elif "limit" in message:
+                reason = "This video exceeds the hosted size or time limit. Try a lower resolution or a shorter video."
+            elif "403" in message:
+                reason = "YouTube denied access to the media streams."
+            elif isinstance(exc, subprocess.SubprocessError):
+                reason = "The video engine could not complete this request."
             else:
                 reason = "No downloadable video with audio was available from YouTube."
             self.emit(error=reason)
@@ -65,21 +78,22 @@ class handler(BaseHTTPRequestHandler):
             slots.release()
 
     def download(self, folder, video, height):
-        ffmpeg = folder / "ffmpeg"
-        ffmpeg.symlink_to(imageio_ffmpeg.get_ffmpeg_exe())
+        self.emit(stage="Preparing video engine")
+        ffmpeg = tool(folder, "ffmpeg")
         last = 0
+        last_track = None
         started = time.monotonic()
 
         def progress(data):
-            nonlocal last
+            nonlocal last, last_track
             now = time.monotonic()
             if now - started > 150 or sum(p.stat().st_size for p in folder.glob("media*")) > LIMIT:
                 raise ValueError("limit exceeded")
-            if now - last < .4:
-                return
-            last = now
             info = data.get("info_dict") or {}
             track = "audio" if info.get("vcodec") == "none" else "video"
+            if now - last < .4 and last_track == track and data["status"] != "finished":
+                return
+            last, last_track = now, track
             self.emit(stage="Fetching " + track, height=info.get("height"),
                       received=data.get("downloaded_bytes"), total=data.get("total_bytes"),
                       speed=data.get("speed"), eta=data.get("eta"))
@@ -95,15 +109,30 @@ class handler(BaseHTTPRequestHandler):
                 self.emit(stage="Merging video and audio")
 
         cap = f"[height<={height}]" if height else ""
+        runtimes = {k: {"path": shutil.which(k)} for k in ("node", "deno") if shutil.which(k)}
+        if not runtimes:
+            node = tool(folder, "node")
+            if Path(__file__).with_name("libatomic.so.1.gz").is_file():
+                tool(folder, "libatomic.so.1")
+                # Keep the library path private to the Node child process.
+                binary = node.rename(folder / "node-bin")
+                node.write_text(f'#!/bin/sh\nexport LD_LIBRARY_PATH="{folder}:$LD_LIBRARY_PATH"\nexec "{binary}" "$@"\n')
+                node.chmod(0o700)
+            subprocess.run([str(node), "--version"], check=True, timeout=6)
+            runtimes["node"] = {"path": str(node)}
+        subprocess.run([str(ffmpeg), "-version"], stdout=subprocess.DEVNULL, check=True, timeout=6)
+        self.emit(stage="Checking YouTube formats")
+        print("Downloader runtimes:", ", ".join(runtimes) or "none")
         options = dict(
-            format=f"bv*{cap}+ba/b{cap}", format_sort=["res", "fps", "proto"],
+            format=f"bv*{cap}+ba/b{cap}", format_sort=["res", "fps", "br", "proto"],
+            check_formats="selected", merge_output_format="mp4",
             noplaylist=True, quiet=True, no_warnings=True, noprogress=True,
             cachedir=False, socket_timeout=10, retries=1, extractor_retries=1,
             fragment_retries=1, skip_unavailable_fragments=False,
             progress_hooks=[progress], postprocessor_hooks=[post],
             match_filter=validate, max_filesize=LIMIT,
             ffmpeg_location=str(ffmpeg), outtmpl=str(folder / "media.%(ext)s"),
-            js_runtimes={k: {"path": shutil.which(k)} for k in ("node","deno") if shutil.which(k)},
+            js_runtimes=runtimes,
         )
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info("https://www.youtube.com/watch?v=" + video)
@@ -112,10 +141,13 @@ class handler(BaseHTTPRequestHandler):
         if len(files) != 1 or not 0 < files[0].stat().st_size <= LIMIT:
             raise ValueError("output limit or incomplete download")
         path = files[0]
-        subprocess.run([str(ffmpeg), "-v", "error", "-i", str(path), "-map", "0:v:0",
+        subprocess.run([str(ffmpeg), "-xerror", "-v", "error", "-i", str(path), "-map", "0:v:0",
                         "-map", "0:a:0", "-t", "0.2", "-f", "null", "-"], check=True, timeout=15)
         name = re.sub(r'[^\w .()-]', '_', info.get("title") or video)[:120] + path.suffix
-        self.emit(stage="Receiving file", height=info.get("height"), total=path.stat().st_size, name=name)
+        formats = " + ".join(codec.split(".")[0].upper() for codec in
+                             (info.get("vcodec"), info.get("acodec")) if codec and codec != "none")
+        self.emit(stage="Receiving file", height=info.get("height"), formats=formats,
+                  total=path.stat().st_size, name=name)
         with path.open("rb") as f:
             while chunk := f.read(192 * 1024):
                 self.emit(chunk=base64.b64encode(chunk).decode())

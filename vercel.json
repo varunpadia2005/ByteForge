@@ -1,4 +1,5 @@
 {
+  "buildCommand": "npm run build && python3 local/package_runtime.py",
   "functions": {
     "api/video.py": {
       "maxDuration": 240,

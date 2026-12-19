@@ -6,3 +6,6 @@ dist/
 
 .venv/
 __pycache__/
+api/node.gz
+api/ffmpeg.gz
+api/libatomic.so.1.gz
