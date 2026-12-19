@@ -1,6 +1,19 @@
 import { useState, useEffect, useRef } from "react";
 import { bytes } from "./engine";
 import { progress, type Update } from "./progress";
+function mediaType(blob: Blob, name: string) {
+  if (blob.type && blob.type !== "application/octet-stream") return blob.type;
+  const types: Record<string, string> = {
+    mp4: "video/mp4",
+    m4v: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    mkv: "video/x-matroska",
+    avi: "video/x-msvideo",
+  };
+  const extension = name.split(".").pop()?.toLowerCase() || "";
+  return Object.hasOwn(types, extension) ? types[extension] : blob.type;
+}
 function youtubeId(u: URL) {
   const host = u.hostname.replace(/^(www\.|m\.|music\.)/, "");
   const [, path, key] = u.pathname.split("/");
@@ -21,11 +34,13 @@ export function Links({
   close,
   purpose,
   open,
+  remember,
 }: {
   add: (files: File[]) => Promise<void>;
   close: () => void;
   purpose: "shorts" | "edit" | "download";
   open: (file: File, mode: "shorts" | "edit") => Promise<void>;
+  remember: (file: File | undefined) => void;
 }) {
   const [direct, mode] = useState(false),
     [status, set] = useState(""),
@@ -33,6 +48,13 @@ export function Links({
   const [info, update] = useState<Update>(),
     [seconds, tick] = useState(0);
   const active = useRef<AbortController | null>(null);
+  const [restricted, restrict] = useState(false);
+  function switchSource(value: boolean) {
+    mode(value);
+    restrict(false);
+    set("");
+    update(undefined);
+  }
   useEffect(() => {
     const url = info?.url;
     return () => {
@@ -57,14 +79,14 @@ export function Links({
         <button
           disabled={!!job}
           className={!direct ? "active" : ""}
-          onClick={() => mode(false)}
+          onClick={() => switchSource(false)}
         >
           Video link
         </button>
         <button
           disabled={!!job}
           className={direct ? "active" : ""}
-          onClick={() => mode(true)}
+          onClick={() => switchSource(true)}
         >
           Direct file
         </button>
@@ -96,10 +118,12 @@ export function Links({
             return;
           }
           const controller = new AbortController();
+          restrict(false);
           const deadline = hosted
             ? setTimeout(() => controller.abort("timeout"), 245000)
             : undefined;
           active.current = controller;
+          remember(undefined);
           update(undefined);
           tick(0);
           start(controller);
@@ -154,6 +178,7 @@ export function Links({
                 set(event.stage);
               });
               filename = ready.name;
+              if (ready.media) remember(ready.media);
               if (fields.get("action") === "download") {
                 const a = document.createElement("a");
                 a.href = ready.url;
@@ -165,6 +190,16 @@ export function Links({
                 return;
               }
               set("Opening in ByteForge…");
+              if (ready.media) {
+                const dest = fields.get("action");
+                if (dest === "shorts" || dest === "edit")
+                  await open(ready.media, dest);
+                else {
+                  await add([ready.media]);
+                  close();
+                }
+                return;
+              }
               res = await fetch(ready.url, { signal: controller.signal });
               if (!res.ok) throw Error("File expired. Please retry.");
             }
@@ -177,20 +212,36 @@ export function Links({
                   "remote",
               ).replace(/[\\/:*?"<>|]/g, "_");
             const action = fields.get("action");
+            const file = new File([blob], name, {
+              type: mediaType(blob, name),
+            });
             if (action === "shorts" || action === "edit") {
-              await open(new File([blob], name, { type: blob.type }), action);
+              await open(file, action);
               return;
             }
             if (action === "download") {
               const a = document.createElement("a");
-              a.href = URL.createObjectURL(blob);
+              a.href = URL.createObjectURL(file);
               a.download = name;
               a.click();
+              if (file.type.startsWith("video/")) {
+                remember(file);
+                update({
+                  stage: "Ready",
+                  name,
+                  url: a.href,
+                  total: file.size,
+                  received: file.size,
+                });
+                set("Ready · Check browser downloads");
+                return;
+              }
               setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-            } else await add([new File([blob], name, { type: blob.type })]);
+            } else await add([file]);
             close();
           } catch (e) {
             update(undefined);
+            restrict(hosted && !controller.signal.aborted);
             set(
               controller.signal.aborted
                 ? controller.signal.reason === "timeout"
@@ -210,6 +261,7 @@ export function Links({
         }}
       >
         <input
+          key={String(direct)}
           disabled={!!job}
           type="url"
           name="url"
@@ -292,6 +344,7 @@ export function Links({
           {info && (
             <p>
               {info.height ? info.height + "p · " : ""}
+              {info.formats ? info.formats + " · " : ""}
               {info.received != null ? bytes(info.received) + " / " : ""}
               {info.total ? bytes(info.total) : ""}
               {info.received != null && info.total
@@ -309,12 +362,39 @@ export function Links({
           {!job && info?.url && (
             <a href={info.url} download={info.name}>
               Save again{" "}
-              {local ? "within 10 minutes" : "while this window is open"} ·{" "}
-              {info.name}
+              {info.url.startsWith("blob:")
+                ? "while this window is open"
+                : "within 10 minutes"}{" "}
+              · {info.name}
             </a>
           )}
         </div>
       </form>
+      {restricted && !job && (
+        <div className="recentVideo">
+          <b>Continue with a video you own</b>
+          <p>
+            Use the original or your YouTube Studio download. Editing stays in
+            this browser.
+          </p>
+          <label className="pick">
+            Choose file for shorts
+            <input
+              aria-label="Choose file for shorts"
+              type="file"
+              accept="video/*,.mkv"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void open(file, "shorts");
+                event.target.value = "";
+              }}
+            />
+          </label>
+          <button type="button" onClick={() => switchSource(true)}>
+            Use a direct video URL
+          </button>
+        </div>
+      )}
       {!job && (
         <p>
           For your own videos,{" "}

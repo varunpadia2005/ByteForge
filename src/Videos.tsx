@@ -40,6 +40,7 @@ export default function Videos({
 }: Props) {
   const [mode, change] = useState<Mode>(initial);
   const [clip, setClip] = useState<Clip>();
+  const [recent, remember] = useState<File>();
   const [error, fail] = useState("");
   const [working, busy] = useState(false);
   const owned = useRef<string | undefined>(undefined);
@@ -125,6 +126,27 @@ export default function Videos({
           </button>
         ))}
       </div>
+      {recent && (
+        <div className="recentVideo">
+          <b>{recent.name}</b>
+          <div className="editbar">
+            <button
+              className="primary"
+              disabled={working}
+              onClick={() => open(recent, "shorts")}
+            >
+              <Scissors />
+              Make shorts from download
+            </button>
+            <button disabled={working} onClick={() => open(recent, "edit")}>
+              Edit download
+            </button>
+            <button disabled={working} onClick={() => remember(undefined)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       <div className={mode === "download" ? "vidDownload" : "vidSources"}>
         {mode !== "download" && (
           <div className="vidUpload">
@@ -180,6 +202,7 @@ export default function Videos({
           <Links
             key={mode}
             purpose={mode}
+            remember={remember}
             open={open}
             add={add}
             close={close}

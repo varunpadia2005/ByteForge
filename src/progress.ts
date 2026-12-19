@@ -5,6 +5,7 @@ export type Update = {
   speed?: number;
   eta?: number;
   height?: number;
+  formats?: string;
   name?: string;
   url?: string;
   error?: string;
@@ -52,13 +53,15 @@ export async function progress(res: Response, show: (event: Update) => void) {
             : file.name.endsWith(".mov")
               ? "video/quicktime"
               : "video/mp4";
-        const url = URL.createObjectURL(new Blob(parts, { type }));
+        const media = new File(parts, file.name, { type });
+        const url = URL.createObjectURL(media);
         show({ ...file, stage: "Ready", received, url });
-        return { url, name: file.name };
+        return { url, name: file.name, media };
       }
       if (event.name && !event.url) file = event;
       show(event);
-      if (event.url && event.name) return { url: event.url, name: event.name };
+      if (event.url && event.name)
+        return { url: event.url, name: event.name, media: undefined };
     }
   }
   throw Error("The connection ended before the video was ready.");

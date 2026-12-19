@@ -1,3 +1,11 @@
+.recentVideo {
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  background: var(--shade);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
 .videoSpace,
 .vidLink,
 .vidUpload,
