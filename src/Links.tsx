@@ -144,7 +144,11 @@ export function Links({
           );
           try {
             let res = await fetch(
-              direct ? u : hosted ? "/api/video" : "/local/video",
+              direct
+                ? u
+                : hosted
+                  ? import.meta.env.VITE_VIDEO_API || "/api/video"
+                  : "/local/video",
               direct
                 ? {
                     credentials: "omit",

@@ -33,6 +33,8 @@ Open the local URL printed by Vite. On a fresh checkout, the optional **Video & 
 
 ## Video & links
 
+The optional standalone backend uses the root Dockerfile and Render blueprint. Set `FRONTEND_ORIGIN` to the exact HTTPS frontend origin. After checking the service’s `/health` endpoint, set `VITE_VIDEO_API` on Vercel to the full HTTPS service URL ending in `/api/video` and rebuild. Leaving it unset keeps the same-origin endpoint. The browser sends only a YouTube ID, quality selection and permission confirmation. Hosting separately does not guarantee YouTube will allow a request.
+
 Open **Videos → Make shorts** to select a queued video, upload a file, paste a video page URL or use a direct HTTPS video URL that permits browser access. The same link restrictions apply as for downloads. Choose a duration under a minute, from 1 to 2½ minutes, or from 2½ to 4 minutes. Longer options require enough source footage.
 
 The picker samples up to 160 frames locally. **Trend potential** weights changes in the opening fifth more heavily than average movement. This is a visual heuristic with no audience data or prediction of views. Compare the moments by time, motion or opening activity, or set the start manually. Choose **Edit this short** to adjust the timeline and export. Vertical exports use 720 × 1280, with centre crop or full-frame padding. Square exports use 720 × 720. Choose the original frame to retain source dimensions.

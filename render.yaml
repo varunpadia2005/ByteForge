@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: byteforge-video
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: FRONTEND_ORIGIN
+        value: https://byteforge-five-liard.vercel.app
+    buildFilter:
+      paths:
+        - api/video.py
+        - Dockerfile
+        - requirements.txt
+        - .dockerignore

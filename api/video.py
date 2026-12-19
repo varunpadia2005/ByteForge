@@ -2,13 +2,14 @@
 import base64
 import gzip
 import json
+import os
 import re
 import shutil
 import subprocess
 import tempfile
 import threading
 import time
-from http.server import BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import yt_dlp
@@ -26,13 +27,40 @@ def tool(folder, name):
 
 
 class handler(BaseHTTPRequestHandler):
+    frontend = None
+
+    def end_headers(self):
+        if self.frontend and self.headers.get("Origin") == self.frontend:
+            self.send_header("Access-Control-Allow-Origin", self.frontend)
+            self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, X-ByteForge")
+            self.send_header("Vary", "Origin")
+        super().end_headers()
+
+    def do_OPTIONS(self):
+        if self.path != "/api/video" or not self.frontend or self.headers.get("Origin") != self.frontend:
+            return self.send_error(403)
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path != "/health" or not self.frontend:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(b'{"status":"ready"}')
+
     def emit(self, **event):
         self.wfile.write((json.dumps(event, allow_nan=False) + "\n").encode())
         self.wfile.flush()
 
     def do_POST(self):
         try:
-            if self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
+            if self.frontend:
+                if self.path != "/api/video" or self.headers.get("Origin") != self.frontend:
+                    return self.send_error(403)
+            elif self.headers.get("Sec-Fetch-Site") not in (None, "same-origin"):
                 raise ValueError
             length = int(self.headers.get("Content-Length", "0"))
             if not 0 < length < 512 or self.headers.get("X-ByteForge") != "web":
@@ -79,7 +107,7 @@ class handler(BaseHTTPRequestHandler):
 
     def download(self, folder, video, height):
         self.emit(stage="Preparing video engine")
-        ffmpeg = tool(folder, "ffmpeg")
+        ffmpeg = shutil.which("ffmpeg") if self.frontend else tool(folder, "ffmpeg")
         last = 0
         last_track = None
         started = time.monotonic()
@@ -152,3 +180,13 @@ class handler(BaseHTTPRequestHandler):
             while chunk := f.read(192 * 1024):
                 self.emit(chunk=base64.b64encode(chunk).decode())
         self.emit(stage="Ready", done=True)
+
+
+if __name__ == "__main__":
+    handler.frontend = os.environ.get("FRONTEND_ORIGIN", "https://byteforge-five-liard.vercel.app").rstrip("/")
+    if not handler.frontend.startswith("https://"):
+        raise ValueError("Set FRONTEND_ORIGIN to the HTTPS site origin")
+    for command in (["ffmpeg", "-version"], ["node", "--version"]):
+        subprocess.run(command, check=True, timeout=10, stdout=subprocess.DEVNULL)
+    address = (os.getenv("BIND_HOST", "0.0.0.0"), int(os.getenv("PORT", "8080")))
+    ThreadingHTTPServer(address, handler).serve_forever()

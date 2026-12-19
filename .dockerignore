@@ -1,0 +1,6 @@
+*
+!api/
+api/*
+!api/video.py
+!requirements.txt
+!Dockerfile
