@@ -1,3 +1,53 @@
+.postKit,
+.titleIdeas {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.postKit {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.postKit select {
+  width: auto;
+  max-width: 50%;
+}
+.postKit input[type="text"] {
+  flex: 1 1 230px;
+}
+.titleIdeas {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+.titleIdeas button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  padding: 14px;
+}
+.titleIdeas button[aria-pressed="true"] {
+  background: var(--shade);
+  color: var(--accent);
+}
+.copyField {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+.postKit textarea {
+  display: block;
+  width: 100%;
+  background: var(--box);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px;
+  resize: vertical;
+  font: inherit;
+  line-height: 1.5;
+  margin-top: 5px;
+}
 .timeline,
 .cutControls {
   display: grid;

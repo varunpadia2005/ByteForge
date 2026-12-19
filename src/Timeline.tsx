@@ -11,6 +11,7 @@ import { inspect, bytes, type Source } from "./engine";
 import { loadClip, lengthOf, movie, type Clip, type Frame } from "./cut";
 import { useHistory } from "./Studio";
 import "./timeline.css";
+import Publish from "./Publish";
 
 export type EditorProps = {
   src: Source;
@@ -372,6 +373,7 @@ function Sequence({
           </button>
         )}
       </div>
+      {output && <Publish url={output.url} clips={clips} seconds={total} />}
     </div>
   );
 }

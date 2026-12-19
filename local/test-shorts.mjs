@@ -1,6 +1,7 @@
 import { chromium } from "playwright-core";
 import { preview } from "vite";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 const ff = (...args) =>
   execFileSync(
@@ -71,7 +72,7 @@ try {
   await click("Edit this short");
   assert.equal(await page.getByLabel("Start (s)").inputValue(), "105");
   assert.equal(await page.getByLabel("Frame format").inputValue(), "portrait");
-  await page.getByPlaceholder("Optional caption").fill("ByteForge");
+  await page.getByPlaceholder("Optional caption").fill("Sunset hike");
   await click("Render timeline");
   await page
     .getByText("Download MP4", { exact: true })
@@ -100,6 +101,32 @@ try {
   const audio = ff("-i", file, "-ac", "1", "-ar", "16000", "-f", "s16le", "-");
   assert(Math.abs(audio.length / 32000 - 2) < 0.12 && audio.some((x) => x));
   console.log("Portrait MP4, trim and audio passed");
+  const title = page.getByLabel("Title", { exact: true });
+  assert.equal(await title.inputValue(), "Sunset hike");
+  assert.match(await page.getByLabel("Hashtags").inputValue(), /#Travel/);
+  await page.getByLabel("Platform").selectOption("Reels");
+  await page.getByLabel("Video topic").fill("Chocolate cake");
+  await click("Generate ideas");
+  await page.locator(".titleIdeas button").nth(1).click();
+  assert.equal(await title.inputValue(), "Chocolate cake in 2 seconds");
+  await page.getByLabel("Description", { exact: true }).fill("The final layer");
+  const [post] = await Promise.all([
+    page.waitForEvent("download"),
+    click("Save post TXT"),
+  ]);
+  const txt = await readFile(await post.path(), "utf8");
+  assert.match(txt, /The final layer/);
+  assert.match(txt, /#Food #Reels/);
+  console.log("Caption, hashtags, platform, editable copy and TXT passed");
+  if (process.argv.includes("--scan")) {
+    await click("Scan video");
+    await page
+      .getByRole("button", { name: "Scan video" })
+      .waitFor({ timeout: 70000 });
+    const status = await page.locator(".postKit [role=status]").innerText();
+    console.log(status);
+    assert.doesNotMatch(status, /unavailable|Could not/);
+  }
   await click("Back to moments");
   await page.setViewportSize({ width: 390, height: 844 });
   const fits = () =>
