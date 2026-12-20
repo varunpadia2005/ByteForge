@@ -5,7 +5,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libatomi
     && rm -rf /var/lib/apt/lists/* && node --version && ffmpeg -version
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt 'yt-dlp[default]'
 COPY api/video.py api/video.py
 USER 10001:10001
 EXPOSE 8080

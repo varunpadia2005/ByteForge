@@ -49,7 +49,7 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(b'{"status":"ready"}')
+        self.wfile.write(b'{"status":"ready","api":2}')
 
     def emit(self, **event):
         self.wfile.write((json.dumps(event, allow_nan=False) + "\n").encode())
@@ -97,10 +97,18 @@ class handler(BaseHTTPRequestHandler):
                 reason = "This video exceeds the hosted size or time limit. Try a lower resolution or a shorter video."
             elif "403" in message:
                 reason = "YouTube denied access to the media streams."
+            elif "timed out" in message or "timeout" in message:
+                reason = "YouTube timed out before the streams were ready."
+            elif "requested format" in message or "no video formats" in message:
+                reason = "YouTube returned no accessible formats with both video and audio."
+            elif "certificate" in message or "ssl" in message:
+                reason = "The video server could not verify the connection to YouTube."
+            elif "network" in message or "unable to download" in message:
+                reason = "The video server could not reach YouTube."
             elif isinstance(exc, subprocess.SubprocessError):
                 reason = "The video engine could not complete this request."
             else:
-                reason = "No downloadable video with audio was available from YouTube."
+                reason = f"No downloadable video with audio was available from YouTube ({type(exc).__name__})."
             self.emit(error=reason)
         finally:
             slots.release()
@@ -153,7 +161,7 @@ class handler(BaseHTTPRequestHandler):
         print("Downloader runtimes:", ", ".join(runtimes) or "none")
         options = dict(
             format=f"bv*{cap}+ba/b{cap}", format_sort=["res", "fps", "br", "proto"],
-            check_formats="selected", merge_output_format="mp4",
+            merge_output_format="mp4",
             noplaylist=True, quiet=True, no_warnings=True, noprogress=True,
             cachedir=False, socket_timeout=10, retries=1, extractor_retries=1,
             fragment_retries=1, skip_unavailable_fragments=False,
