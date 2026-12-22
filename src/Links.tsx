@@ -299,7 +299,7 @@ export function Links({
                 type="checkbox"
                 name="authorized"
               />{" "}
-              I own this video or have permission to download it.
+              I own this video or have permission to download it. The link may be sent to VidFetch for processing.
             </label>
           </>
         )}

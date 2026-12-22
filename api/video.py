@@ -9,6 +9,9 @@ import subprocess
 import tempfile
 import threading
 import time
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,6 +19,67 @@ import yt_dlp
 
 LIMIT = 128 * 1024 * 1024
 slots = threading.BoundedSemaphore(2)
+
+
+class ProviderError(Exception):
+    pass
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def vidfetch(folder, video, height, key, emit):
+    client = build_opener(NoRedirect())
+    deadline = time.monotonic() + 150
+
+    def remaining():
+        seconds = deadline - time.monotonic()
+        if seconds <= 0:
+            raise ProviderError("VidFetch took too long to prepare the video.")
+        return min(seconds, 20)
+
+    def request(path, body=None):
+        req = Request("https://api.vidfetch.dev/v1/downloads" + path,
+                      data=json.dumps(body).encode() if body else None,
+                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        with client.open(req, timeout=remaining()) as response:
+            return json.loads(response.read(512 * 1024))
+
+    emit(stage="Requesting video with audio from VidFetch")
+    job = request("", {"url": "https://www.youtube.com/watch?v=" + video,
+                       "format": f"{height or 2160}p"})
+    ident = job["id"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", ident):
+        raise ProviderError("VidFetch returned an invalid job.")
+    while job["status"] != "completed":
+        if job["status"] in ("failed", "cancelled", "canceled", "expired"):
+            raise ProviderError("VidFetch could not prepare this video.")
+        emit(stage="VidFetch · waiting for video and audio")
+        time.sleep(min(3, remaining()))
+        job = request("/" + ident)
+
+    url = urlsplit(job["download_url"])
+    host = url.hostname or ""
+    if (url.scheme != "https" or url.port not in (443, None) or url.username is not None
+            or not host.endswith((".vidfetch.dev", ".r2.cloudflarestorage.com",
+                                  ".amazonaws.com", ".storage.googleapis.com"))):
+        raise ProviderError("VidFetch returned an unsupported storage address.")
+    with client.open(url.geturl(), timeout=remaining()) as response:
+        total = int(response.headers.get("Content-Length", 0))
+        if total > LIMIT:
+            raise ProviderError("Video exceeds 128 MB. Choose a lower resolution.")
+        with (folder / "media.mp4").open("wb") as out:
+            while chunk := response.read(256 * 1024):
+                remaining()
+                if out.tell() + len(chunk) > LIMIT:
+                    raise ProviderError("Video exceeds 128 MB. Choose a lower resolution.")
+                out.write(chunk)
+                emit(stage="Fetching video with audio", received=out.tell(), total=total or None)
+            if not out.tell() or (total and out.tell() != total):
+                raise ProviderError("VidFetch sent an incomplete video.")
+    return job
 
 
 def tool(folder, name):
@@ -49,7 +113,8 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(b'{"status":"ready","api":2}')
+        self.wfile.write(json.dumps({"status": "ready", "api": 3,
+                                    "vidfetch": bool(os.getenv("VIDFETCH_API_KEY"))}).encode())
 
     def emit(self, **event):
         self.wfile.write((json.dumps(event, allow_nan=False) + "\n").encode())
@@ -89,7 +154,9 @@ class handler(BaseHTTPRequestHandler):
             pass
         except Exception as exc:
             message = str(exc).lower()
-            if "sign in" in message or "not a bot" in message:
+            if isinstance(exc, ProviderError):
+                reason = str(exc)
+            elif "sign in" in message or "not a bot" in message:
                 reason = "YouTube blocked the cloud request with a sign-in check. For your own video, download it in YouTube Studio and open it in Make shorts."
             elif "429" in message or "rate limit" in message:
                 reason = "YouTube is limiting requests. Please try later."
@@ -116,6 +183,30 @@ class handler(BaseHTTPRequestHandler):
     def download(self, folder, video, height):
         self.emit(stage="Preparing video engine")
         ffmpeg = shutil.which("ffmpeg") if self.frontend else tool(folder, "ffmpeg")
+        key = os.getenv("VIDFETCH_API_KEY") if self.frontend else None
+        if key:
+            try:
+                info = vidfetch(folder, video, height, key, self.emit)
+            except HTTPError as exc:
+                raise ProviderError(f"VidFetch rejected the request (HTTP {exc.code}).") from exc
+            except (ProviderError, BrokenPipeError, ConnectionResetError):
+                raise
+            except Exception as exc:
+                raise ProviderError("Could not retrieve the video from VidFetch.") from exc
+            probe = json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "mov",
+                "-show_streams", "-show_format", "-of", "json", str(folder / "media.mp4")
+            ], timeout=12))
+            if float(probe["format"]["duration"]) > 1800:
+                raise ValueError("duration limit")
+            for stream in probe["streams"]:
+                if stream["codec_type"] == "video":
+                    info.update(height=stream["height"], vcodec=stream["codec_name"])
+                elif stream["codec_type"] == "audio":
+                    info.update(acodec=stream["codec_name"])
+            if not info.get("acodec") or not info.get("vcodec"):
+                raise ProviderError("VidFetch did not return both video and audio.")
+            return self.deliver(folder, video, info, ffmpeg)
         last = 0
         last_track = None
         started = time.monotonic()
@@ -172,6 +263,9 @@ class handler(BaseHTTPRequestHandler):
         )
         with yt_dlp.YoutubeDL(options) as ydl:
             info = ydl.extract_info("https://www.youtube.com/watch?v=" + video)
+        self.deliver(folder, video, info, ffmpeg)
+
+    def deliver(self, folder, video, info, ffmpeg):
         self.emit(stage="Verifying both tracks")
         files = [p for p in folder.glob("media.*") if p.suffix in (".mp4",".webm",".mkv",".mov")]
         if len(files) != 1 or not 0 < files[0].stat().st_size <= LIMIT:
