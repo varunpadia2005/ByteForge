@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import { localLinks } from "./local/plugin.mjs";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 const packs = ["eng", "hin"].map((lang) => ({
   fileName: "ocr/" + lang + ".traineddata.gz",
   path:
@@ -12,6 +13,20 @@ const packs = ["eng", "hin"].map((lang) => ({
 }));
 export default defineConfig({
   plugins: [
+    {
+      name: "compressed-media-engine",
+      enforce: "post",
+      generateBundle(_, bundle) {
+        for (const asset of Object.values(bundle)) {
+          if (asset.type === "asset" && /ffmpeg-core-.*\.wasm$/.test(asset.fileName))
+            this.emitFile({
+              type: "asset",
+              fileName: asset.fileName + ".bin",
+              source: gzipSync(asset.source),
+            });
+        }
+      },
+    },
     {
       name: "local-ocr-models",
       generateBundle() {

@@ -80,10 +80,37 @@ export async function movie(
   signal.addEventListener("abort", stop);
   try {
     report("Loading video engine…");
-    await ff.load({
-      coreURL: new URL(coreURL, location.href).href,
-      wasmURL: new URL(wasmURL, location.href).href,
-    });
+    const url = new URL(wasmURL, location.href).href;
+    let compressed: string | undefined;
+    if (import.meta.env.PROD && typeof DecompressionStream !== "undefined") {
+      try {
+        const res = await fetch(url + ".bin", { signal });
+        if (!res.ok || !res.body) throw Error("Engine unavailable");
+        let bytes = 0;
+        const progress = new TransformStream({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength;
+            report("Loading video engine · " + (bytes / 1048576).toFixed(1) + " MB");
+            controller.enqueue(chunk);
+          },
+        });
+        const stream = res.body.pipeThrough(progress).pipeThrough(new DecompressionStream("gzip"));
+        const data = await new Response(stream).arrayBuffer();
+        compressed = URL.createObjectURL(new Blob([data], { type: "application/wasm" }));
+      } catch {
+        signal.throwIfAborted();
+        report("Loading uncompressed video engine…");
+      }
+    }
+    try {
+      signal.throwIfAborted();
+      await ff.load({
+        coreURL: new URL(coreURL, location.href).href,
+        wasmURL: compressed ?? url,
+      });
+    } finally {
+      if (compressed) URL.revokeObjectURL(compressed);
+    }
     const first = clips[0],
       w =
         frame === "original"
