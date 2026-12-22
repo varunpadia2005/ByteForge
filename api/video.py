@@ -32,6 +32,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def vidfetch(folder, video, height, key, emit):
     client = build_opener(NoRedirect())
+    client.addheaders = [("User-Agent", "ByteForge/1.0 (+https://byteforge-five-liard.vercel.app)")]
     deadline = time.monotonic() + 150
 
     def remaining():
@@ -43,9 +44,24 @@ def vidfetch(folder, video, height, key, emit):
     def request(path, body=None):
         req = Request("https://api.vidfetch.dev/v1/downloads" + path,
                       data=json.dumps(body).encode() if body else None,
-                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
-        with client.open(req, timeout=remaining()) as response:
-            return json.loads(response.read(512 * 1024))
+                      headers={"Authorization": "Bearer " + key.strip(), "Content-Type": "application/json",
+                               "Accept": "application/json"})
+        try:
+            with client.open(req, timeout=remaining()) as response:
+                return json.loads(response.read(512 * 1024))
+        except HTTPError as exc:
+            action = "status check" if path else "job creation"
+            code = "non-JSON response"
+            try:
+                detail = json.loads(exc.read(8192)).get("detail")
+                code = "access denied"
+                if isinstance(detail, dict) and re.fullmatch("[a-z_]{2,48}", str(detail.get("code"))):
+                    code = detail["code"]
+                elif isinstance(detail, str) and "verif" in detail.lower():
+                    code = "verification required"
+            except (ValueError, AttributeError):
+                pass
+            raise ProviderError(f"VidFetch rejected {action} (HTTP {exc.code}, {code}).") from exc
 
     emit(stage="Requesting video with audio from VidFetch")
     job = request("", {"url": "https://www.youtube.com/watch?v=" + video,
@@ -113,7 +129,7 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps({"status": "ready", "api": 3,
+        self.wfile.write(json.dumps({"status": "ready", "api": 4,
                                     "vidfetch": bool(os.getenv("VIDFETCH_API_KEY"))}).encode())
 
     def emit(self, **event):
