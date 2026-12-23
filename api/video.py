@@ -25,6 +25,10 @@ class ProviderError(Exception):
     pass
 
 
+class FormatDenied(ProviderError):
+    pass
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -61,11 +65,22 @@ def vidfetch(folder, video, height, key, emit):
                     code = "verification required"
             except (ValueError, AttributeError):
                 pass
+            if not path and code == "format_not_allowed":
+                raise FormatDenied("This resolution is unavailable on the VidFetch plan. Choose Best.") from exc
             raise ProviderError(f"VidFetch rejected {action} (HTTP {exc.code}, {code}).") from exc
 
     emit(stage="Requesting video with audio from VidFetch")
-    job = request("", {"url": "https://www.youtube.com/watch?v=" + video,
-                       "format": f"{height or 2160}p"})
+    for tier in ([height] if height else [2160, 1440, 1080, 720, 480, 360, 240, 144]):
+        emit(stage=f"Requesting {tier}p with audio")
+        try:
+            job = request("", {"url": "https://www.youtube.com/watch?v=" + video,
+                               "format": f"{tier}p"})
+            break
+        except FormatDenied:
+            if height:
+                raise
+    else:
+        raise ProviderError("VidFetch did not allow any video resolution.")
     ident = job["id"]
     if not re.fullmatch(r"[A-Za-z0-9_-]+", ident):
         raise ProviderError("VidFetch returned an invalid job.")
@@ -129,7 +144,7 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
-        self.wfile.write(json.dumps({"status": "ready", "api": 4,
+        self.wfile.write(json.dumps({"status": "ready", "api": 5,
                                     "vidfetch": bool(os.getenv("VIDFETCH_API_KEY"))}).encode())
 
     def emit(self, **event):
