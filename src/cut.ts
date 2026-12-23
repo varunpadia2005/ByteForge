@@ -85,11 +85,11 @@ export async function movie(
     if (import.meta.env.PROD && typeof DecompressionStream !== "undefined") {
       try {
         let bytes = 0;
-        const parts = await Promise.all(Array.from({length: 12}, async (_, i) => {
+        const loadPart = async (i: number) => {
           for (let attempt = 0; ; attempt++) {
             try {
               const res = await fetch(url + ".part" + i, {
-                signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+                signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
               });
               if (!res.ok) throw Error("Engine unavailable");
               const part = await res.arrayBuffer();
@@ -100,7 +100,11 @@ export async function movie(
               if (signal.aborted || attempt >= 2) throw error;
             }
           }
-        }));
+        };
+        const parts: ArrayBuffer[] = [];
+        for (let i = 0; i < 12; i += 2) {
+          parts.push(...await Promise.all([loadPart(i), loadPart(i + 1)]));
+        }
         const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"));
         const data = await new Response(stream).arrayBuffer();
         compressed = URL.createObjectURL(new Blob([data], { type: "application/wasm" }));
