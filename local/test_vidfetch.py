@@ -2,6 +2,7 @@ import io
 import json
 import tempfile
 import unittest
+from urllib.error import HTTPError
 from pathlib import Path
 from unittest.mock import patch, Mock
 import sys
@@ -11,6 +12,28 @@ with patch.dict(sys.modules, {"yt_dlp": Mock()}):
 
 
 class ProviderTest(unittest.TestCase):
+    def test_best_only_steps_down_on_plan_denial(self):
+        attempts = []
+
+        def respond(req, **kwargs):
+            tier = json.loads(req.data)["format"]
+            attempts.append(tier)
+            if tier == "720p":
+                return io.BytesIO(b'{"id":"dl_test","status":"completed","download_url":"https://test.vidfetch.dev/media"}')
+            raise HTTPError(req.full_url, 402, "Denied", {}, io.BytesIO(
+                b'{"detail":{"code":"format_not_allowed"}}'))
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(video, "build_opener") as opener:
+            media = io.BytesIO(b"test")
+            media.headers = {"Content-Length": "4"}
+            opener.return_value.open.side_effect = lambda req, **kw: (
+                media if isinstance(req, str) else respond(req, **kw))
+            video.vidfetch(Path(folder), "DTi8wZ1a1TA", 0, "fake", Mock())
+            self.assertEqual(attempts, ["2160p", "1440p", "1080p", "720p"])
+            with self.assertRaises(video.FormatDenied):
+                video.vidfetch(Path(folder), "DTi8wZ1a1TA", 1080, "fake", Mock())
+            self.assertEqual(attempts[4:], ["1080p"])
+
     def retrieve(self, address="https://test.vidfetch.dev/media", size=4, height=0):
         media = io.BytesIO(b"test")
         media.headers = {"Content-Length": str(size)}
