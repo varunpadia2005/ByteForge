@@ -84,17 +84,24 @@ export async function movie(
     let compressed: string | undefined;
     if (import.meta.env.PROD && typeof DecompressionStream !== "undefined") {
       try {
-        const res = await fetch(url + ".bin", { signal });
-        if (!res.ok || !res.body) throw Error("Engine unavailable");
         let bytes = 0;
-        const progress = new TransformStream({
-          transform(chunk, controller) {
-            bytes += chunk.byteLength;
-            report("Loading video engine · " + (bytes / 1048576).toFixed(1) + " MB");
-            controller.enqueue(chunk);
-          },
-        });
-        const stream = res.body.pipeThrough(progress).pipeThrough(new DecompressionStream("gzip"));
+        const parts = await Promise.all(Array.from({length: 12}, async (_, i) => {
+          for (let attempt = 0; ; attempt++) {
+            try {
+              const res = await fetch(url + ".part" + i, {
+                signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]),
+              });
+              if (!res.ok) throw Error("Engine unavailable");
+              const part = await res.arrayBuffer();
+              bytes += part.byteLength;
+              report("Loading video engine · " + (bytes / 1048576).toFixed(1) + " MB");
+              return part;
+            } catch (error) {
+              if (signal.aborted || attempt >= 2) throw error;
+            }
+          }
+        }));
+        const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream("gzip"));
         const data = await new Response(stream).arrayBuffer();
         compressed = URL.createObjectURL(new Blob([data], { type: "application/wasm" }));
       } catch {

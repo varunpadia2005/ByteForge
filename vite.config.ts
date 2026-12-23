@@ -19,11 +19,16 @@ export default defineConfig({
       generateBundle(_, bundle) {
         for (const asset of Object.values(bundle)) {
           if (asset.type === "asset" && /ffmpeg-core-.*\.wasm$/.test(asset.fileName))
-            this.emitFile({
-              type: "asset",
-              fileName: asset.fileName + ".bin",
-              source: gzipSync(asset.source),
-            });
+          {
+            const data = gzipSync(asset.source);
+            const size = Math.ceil(data.length / 12);
+            for (let i = 0; i < 12; i++)
+              this.emitFile({
+                type: "asset",
+                fileName: asset.fileName + ".part" + i,
+                source: data.subarray(i * size, (i + 1) * size),
+              });
+          }
         }
       },
     },
