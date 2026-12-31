@@ -48,7 +48,7 @@ export function loadClip(source: Source): Promise<Clip> {
     el.src = source.url;
   });
 }
-async function captionPNG(text: string, w: number, h: number) {
+function captionCanvas(text: string, w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
@@ -61,6 +61,10 @@ async function captionPNG(text: string, w: number, h: number) {
   ctx.fillRect((w - width) / 2, h * 0.9 - size * 1.14, width, size * 1.55);
   ctx.fillStyle = "white";
   ctx.fillText(text, w / 2, h * 0.9, w * 0.86);
+  return c;
+}
+async function captionPNG(text: string, w: number, h: number) {
+  const c = captionCanvas(text, w, h);
   const blob = await new Promise<Blob>((ok, no) =>
     c.toBlob((b) => (b ? ok(b) : no(Error("Subtitle unavailable")))),
   );
@@ -75,6 +79,34 @@ export async function movie(
   report: (s: string) => void,
   frame: Frame = "original",
 ) {
+    const first = clips[0],
+      w =
+        frame === "original"
+          ? Math.max(2, Math.round(first.width / 2) * 2)
+          : frame === "landscape"
+            ? 1280
+            : 720,
+      h =
+        frame === "original"
+          ? Math.max(2, Math.round(first.height / 2) * 2)
+          : frame === "square" || frame === "landscape"
+            ? 720
+            : 1280;
+    const crop = frame === "portrait" || frame === "square";
+
+  signal.throwIfAborted();
+  if (clips.length === 1 && !music && first.volume === 100 && "VideoEncoder" in window) {
+    report("Preparing browser MP4 encoder...");
+    try {
+      const { renderClip } = await import("./renderClip");
+      return await renderClip(first, w, h, crop,
+        first.caption.trim() ? captionCanvas(first.caption, w, h) : undefined,
+        signal, report);
+    } catch (error) {
+      signal.throwIfAborted();
+      console.warn("Browser MP4 export unavailable", error);
+    }
+  }
   const ff = new FFmpeg();
   const stop = () => ff.terminate();
   signal.addEventListener("abort", stop);
@@ -122,20 +154,6 @@ export async function movie(
     } finally {
       if (compressed) URL.revokeObjectURL(compressed);
     }
-    const first = clips[0],
-      w =
-        frame === "original"
-          ? Math.max(2, Math.round(first.width / 2) * 2)
-          : frame === "landscape"
-            ? 1280
-            : 720,
-      h =
-        frame === "original"
-          ? Math.max(2, Math.round(first.height / 2) * 2)
-          : frame === "square" || frame === "landscape"
-            ? 720
-            : 1280;
-    const crop = frame === "portrait" || frame === "square";
     const resize = crop
       ? `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}`
       : `scale=${w}:${h}:force_original_aspect_ratio=decrease,pad=${w}:${h}:(ow-iw)/2:(oh-ih)/2`;
